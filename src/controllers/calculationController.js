@@ -50,7 +50,11 @@ export async function calculateTestForEvaluation(req, res, next) {
       });
     }
 
-    const mode = evaluation.evaluationType === 'in_service_inspection' ? 'service' : 'initial';
+    const isService =
+      evaluation.evaluationType === 'in_service_inspection' ||
+      evaluation.evaluationType === 'inService' ||
+      evaluation.evaluationType === 'subsequent_verification';
+    const mode = isService ? 'service' : 'initial';
 
     // Calculate deterministic compliance
     const result = await calculateTestCompliance({
@@ -58,13 +62,14 @@ export async function calculateTestForEvaluation(req, res, next) {
       instrument,
       observations,
       mode,
+      evaluationType: evaluation.evaluationType,
     });
 
     const responsePayload = {
       ...result,
       evaluationId,
       instrumentId: instrument._id || instrument.id,
-      calculatedAt: new Date().toISOString(),
+      calculatedAt: result.calculatedAt || new Date().toISOString(),
     };
 
     // Optionally persist into evaluation.tests (Member 3 interface)
@@ -104,7 +109,7 @@ export async function calculateTestForEvaluation(req, res, next) {
 // POST /api/compliance/calculate
 export async function calculateStandaloneTest(req, res, next) {
   try {
-    const { testType, instrument, instrumentId, observations, mode = 'initial' } = req.body;
+    const { testType, instrument, instrumentId, observations, mode = 'initial', evaluationType } = req.body;
 
     if (!testType) {
       return res.status(400).json({ success: false, error: 'testType is required' });
@@ -136,13 +141,14 @@ export async function calculateStandaloneTest(req, res, next) {
       instrument: targetInstrument,
       observations,
       mode,
+      evaluationType,
     });
 
     return res.status(200).json({
       success: true,
       data: {
         ...result,
-        calculatedAt: new Date().toISOString(),
+        calculatedAt: result.calculatedAt || new Date().toISOString(),
       },
     });
   } catch (err) {
@@ -211,6 +217,7 @@ export async function testApplicabilityEndpoint(req, res, next) {
   try {
     let instrument = req.body.instrument;
     const instrumentId = req.body.instrumentId;
+    const evaluationType = req.body.evaluationType || 'typeApproval';
 
     if (!instrument && instrumentId) {
       if (!mongoose.Types.ObjectId.isValid(instrumentId)) {
@@ -229,7 +236,7 @@ export async function testApplicabilityEndpoint(req, res, next) {
       });
     }
 
-    const applicability = determineApplicableTests(instrument);
+    const applicability = determineApplicableTests(instrument, evaluationType);
 
     return res.status(200).json({
       success: true,
@@ -260,6 +267,7 @@ export async function calculateEvaluationOverallVerdictEndpoint(req, res, next) 
     const verdictResult = calculateEvaluationVerdict({
       instrument: evaluation.instrumentId,
       tests: evaluation.tests || [],
+      evaluationType: evaluation.evaluationType,
     });
 
     // Update evaluation document

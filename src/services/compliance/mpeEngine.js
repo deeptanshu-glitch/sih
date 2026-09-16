@@ -1,16 +1,19 @@
 import { getRule } from './ruleConfig.js';
+import { getApplicableE, getApplicableRange } from './multiIntervalHelper.js';
 
 /**
  * Central MPE Engine
  * Deterministic calculation of Maximum Permissible Errors
  * according to OIML R 76-1:2006 Clause 3.5.1 (Table 6) & Clause 3.5.2.
+ *
+ * Uses ruleConfig as the single source of truth for all MPE step limits.
  */
 
 export async function calculateMPE({
   accuracyClass,
   load,
   e,
-  mode = 'initial', // 'initial' | 'service'
+  mode = 'initial', // 'initial' | 'service' | 'initial_verification' | 'in_service'
   multiIntervalRanges = null,
 }) {
   if (load === undefined || load === null || typeof load !== 'number' || isNaN(load)) {
@@ -18,83 +21,50 @@ export async function calculateMPE({
   }
 
   const absLoad = Math.abs(load);
-  const normalizedClass = accuracyClass ? accuracyClass.toUpperCase() : 'III';
+  const normalizedClass = accuracyClass ? accuracyClass.toUpperCase().trim() : 'III';
 
-  // Support multi-interval instruments
-  let applicableE = e;
-  let rangeIndex = 0;
-  if (Array.isArray(multiIntervalRanges) && multiIntervalRanges.length > 0) {
-    const range = multiIntervalRanges.find((r, idx) => {
-      rangeIndex = idx;
-      return absLoad <= r.max;
-    }) || multiIntervalRanges[multiIntervalRanges.length - 1];
-    applicableE = range.e;
+  if (!['I', 'II', 'III', 'IIII'].includes(normalizedClass)) {
+    throw new Error(`Unsupported accuracy class: ${accuracyClass}. Must be I, II, III, or IIII.`);
   }
+
+  // Determine applicable e and range index for multi-interval instruments
+  const applicableE = getApplicableE(absLoad, e, multiIntervalRanges);
+  const { rangeIndex } = getApplicableRange(absLoad, multiIntervalRanges);
 
   if (!applicableE || typeof applicableE !== 'number' || applicableE <= 0) {
     throw new Error(`Valid positive verification scale interval (e) is required, received: ${applicableE}`);
   }
 
   // Load expressed in verification scale intervals: m = load / e
-  // Round to 8 decimal places to avoid IEEE 754 precision artifacts at boundaries (e.g. 500.00000000000006)
+  // Round to 8 decimal places to eliminate IEEE 754 precision artifacts at boundaries (e.g. 500.00000000000006)
   const scaleIntervals = Math.round((absLoad / applicableE) * 1e8) / 1e8;
 
-  // Retrieve rule configuration
+  // Retrieve authoritative rule configuration from single source of truth
   const ruleConfigObj = await getRule(`MPE_CLASS_${normalizedClass}`);
-  const ruleId = ruleConfigObj?.ruleId || `MPE_CLASS_${normalizedClass}`;
-  const oimlReference = ruleConfigObj?.oimlReference || 'OIML R 76-1:2006 Clause 3.5.1, Table 6';
-  const ruleVersion = ruleConfigObj?.ruleVersion || 'R76-1:2006';
-
-  let baseMpeInE = 0.5;
-
-  switch (normalizedClass) {
-    case 'I':
-      if (scaleIntervals <= 50000) {
-        baseMpeInE = 0.5;
-      } else if (scaleIntervals <= 200000) {
-        baseMpeInE = 1.0;
-      } else {
-        baseMpeInE = 1.5;
-      }
-      break;
-
-    case 'II':
-      if (scaleIntervals <= 5000) {
-        baseMpeInE = 0.5;
-      } else if (scaleIntervals <= 20000) {
-        baseMpeInE = 1.0;
-      } else {
-        baseMpeInE = 1.5;
-      }
-      break;
-
-    case 'III':
-      if (scaleIntervals <= 500) {
-        baseMpeInE = 0.5;
-      } else if (scaleIntervals <= 2000) {
-        baseMpeInE = 1.0;
-      } else {
-        baseMpeInE = 1.5;
-      }
-      break;
-
-    case 'IIII':
-      if (scaleIntervals <= 50) {
-        baseMpeInE = 0.5;
-      } else if (scaleIntervals <= 200) {
-        baseMpeInE = 1.0;
-      } else {
-        baseMpeInE = 1.5;
-      }
-      break;
-
-    default:
-      throw new Error(`Unsupported accuracy class: ${accuracyClass}. Must be I, II, III, or IIII.`);
+  if (!ruleConfigObj || !ruleConfigObj.limits || !Array.isArray(ruleConfigObj.limits.initial)) {
+    throw new Error(`MPE rule configuration missing or invalid for accuracy class ${normalizedClass}`);
   }
 
-  // Check initial vs in-service (Clause 3.5.2: In-service MPE = 2 * Initial MPE)
-  const multiplier = mode === 'service' ? 2.0 : 1.0;
-  const mpeInE = baseMpeInE * multiplier;
+  const ruleId = ruleConfigObj.ruleId || `MPE_CLASS_${normalizedClass}`;
+  const oimlReference = ruleConfigObj.oimlReference || 'OIML R 76-1:2006 Clause 3.5.1, Table 6';
+  const ruleVersion = ruleConfigObj.ruleVersion || 'R76-1:2006';
+
+  // Read step limits dynamically from ruleConfig
+  const steps = ruleConfigObj.limits.initial;
+  let baseMpeInE = 0.5;
+
+  for (const step of steps) {
+    if (scaleIntervals <= step.maxLoadInE + 1e-9) {
+      baseMpeInE = step.mpeInE;
+      break;
+    }
+  }
+
+  // Normalize mode
+  const isServiceMode = mode === 'service' || mode === 'in_service' || mode === 'inService';
+  const multiplier = isServiceMode ? (ruleConfigObj.limits.serviceMultiplier || 2.0) : 1.0;
+
+  const mpeInE = Math.round(baseMpeInE * multiplier * 1e8) / 1e8;
   const mpe = Math.round(mpeInE * applicableE * 1e8) / 1e8;
 
   return {
@@ -105,9 +75,9 @@ export async function calculateMPE({
     accuracyClass: normalizedClass,
     e: applicableE,
     rangeIndex,
-    mode,
+    mode: isServiceMode ? 'service' : 'initial',
     ruleId,
-    oimlReference: mode === 'service' ? `${oimlReference} & Clause 3.5.2` : oimlReference,
+    oimlReference: isServiceMode ? `${oimlReference} & Clause 3.5.2` : oimlReference,
     ruleVersion,
   };
 }
