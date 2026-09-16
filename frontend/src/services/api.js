@@ -250,3 +250,101 @@ export async function fetchOverallVerdict(evaluationId, localTests = []) {
     timestamp: new Date().toISOString(),
   };
 }
+
+// ============================================================================
+// MEMBER 4: REPORT GENERATION & EXPORT ENGINE API HELPERS
+// ============================================================================
+
+/**
+ * Triggers official PDF and Word (.docx) report generation on the backend.
+ */
+export async function generateOfficialReport(evaluationId) {
+  try {
+    const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/generate-report`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      return data.data;
+    }
+    throw new Error(data.error || 'Failed to generate report files');
+  } catch (err) {
+    console.error('generateOfficialReport error:', err.message);
+    throw err;
+  }
+}
+
+/**
+ * Fetches structured report data payload for the interactive certificate previewer.
+ */
+export async function fetchReportPreviewData(evaluationId) {
+  try {
+    const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/report/data`);
+    const data = await res.json();
+    if (res.ok && data.success) {
+      return data.data;
+    }
+    throw new Error(data.error || 'Failed to fetch report data');
+  } catch (err) {
+    console.error('fetchReportPreviewData error:', err.message);
+    throw err;
+  }
+}
+
+/**
+ * Applies digital sign-off and seal to the evaluation report.
+ */
+export async function signEvaluationReport(evaluationId, { name, designation, department, notes }) {
+  try {
+    const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/sign-report`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, designation, department, notes }),
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      return data.data;
+    }
+    throw new Error(data.error || 'Failed to sign report');
+  } catch (err) {
+    console.error('signEvaluationReport error:', err.message);
+    throw err;
+  }
+}
+
+/**
+ * Uploads/links an evidence photo or seal attachment to the evaluation record.
+ */
+export async function uploadEvaluationAttachment(evaluationId, { fileUrl, type, caption, uploadedBy }) {
+  try {
+    const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/attachments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fileUrl, type, caption, uploadedBy }),
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      return data.data;
+    }
+    throw new Error(data.error || 'Failed to attach file');
+  } catch (err) {
+    console.error('uploadEvaluationAttachment error:', err.message);
+    throw err;
+  }
+}
+
+/**
+ * Returns the direct stream URL for the official PDF report.
+ */
+export function getPdfReportUrl(evaluationId, download = false) {
+  return `${API_BASE}/evaluations/${evaluationId}/report/pdf${download ? '?download=true' : ''}`;
+}
+
+/**
+ * Returns the direct download URL for the editable Word (.docx) report.
+ */
+export function getDocxReportUrl(evaluationId) {
+  return `${API_BASE}/evaluations/${evaluationId}/report/docx`;
+}
+

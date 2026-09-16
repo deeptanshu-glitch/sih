@@ -3,6 +3,7 @@ import Header from './components/Header';
 import EvaluationSetup from './components/EvaluationSetup';
 import TestNavigationSidebar from './components/TestNavigationSidebar';
 import OverallVerdictSummary from './components/OverallVerdictSummary';
+import ReportViewerModal from './components/ReportViewerModal';
 
 // 14 Test Input Forms
 import AccuracyTestForm from './components/forms/AccuracyTestForm';
@@ -21,14 +22,13 @@ import PowerSupplyTestForm from './components/forms/PowerSupplyTestForm';
 import SpanStabilityTestForm from './components/forms/SpanStabilityTestForm';
 
 import { calculateAndPersistTest } from './services/api';
-import { FileCheck, Sparkles, Check } from 'lucide-react';
 
 export default function App() {
   const [evaluationSession, setEvaluationSession] = useState(null);
   const [activeTestId, setActiveTestId] = useState('accuracy');
   const [isSummaryActive, setIsSummaryActive] = useState(false);
   const [testResults, setTestResults] = useState({});
-  const [reportHandOffModal, setReportHandOffModal] = useState(false);
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
 
   const handleSessionStarted = (sessionData) => {
     setEvaluationSession(sessionData);
@@ -44,6 +44,7 @@ export default function App() {
       setEvaluationSession(null);
       setTestResults({});
       setIsSummaryActive(false);
+      setIsReportModalOpen(false);
     }
   };
 
@@ -69,7 +70,7 @@ export default function App() {
   };
 
   const handleProceedToReport = () => {
-    setReportHandOffModal(true);
+    setIsReportModalOpen(true);
   };
 
   const renderActiveTestForm = () => {
@@ -123,6 +124,7 @@ export default function App() {
       <Header
         evaluationSession={evaluationSession}
         onResetSession={handleResetSession}
+        onOpenReport={() => setIsReportModalOpen(true)}
       />
 
       {/* Main View Area */}
@@ -165,43 +167,13 @@ export default function App() {
         </div>
       )}
 
-      {/* Member 4 Report Hand-off Notification Modal */}
-      {reportHandOffModal && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in duration-200">
-            <div className="flex items-center gap-3 border-b border-slate-800 pb-4">
-              <div className="w-12 h-12 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
-                <FileCheck className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="font-bold text-lg text-white">Evaluation Session Ready for Report</h3>
-                <span className="text-xs text-slate-400">Hand-off Interface: Member 3 → Member 4</span>
-              </div>
-            </div>
-
-            <div className="text-xs text-slate-300 space-y-2 bg-slate-950/60 p-4 rounded-xl border border-slate-800 font-mono">
-              <div>Session ID: <span className="text-cyan-300">{evaluationSession.session?.id || evaluationSession.session?._id}</span></div>
-              <div>Model: <span className="text-white">{evaluationSession.instrument?.modelName}</span></div>
-              <div>Manufacturer: <span className="text-white">{evaluationSession.instrument?.manufacturerId?.name}</span></div>
-              <div>Completed Tests: <span className="text-emerald-400 font-bold">{Object.keys(testResults).length}</span></div>
-              <div>Tests Embedded in Record: <span className="text-emerald-400 font-bold">evaluations.tests[] Array</span></div>
-            </div>
-
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Member 3 has completed capturing and persisting all test observations, errors, MPE calculations, and verdicts into the MongoDB evaluation document. The session is now ready for Member 4 to generate the formal OIML R-76 Certificate PDF & Editable Word document!
-            </p>
-
-            <div className="flex justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setReportHandOffModal(false)}
-                className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-5 py-2.5 rounded-xl shadow-lg shadow-indigo-600/30 transition-all"
-              >
-                Close & Return to Evaluation
-              </button>
-            </div>
-          </div>
-        </div>
+      {/* Member 4: Interactive OIML R-76 Certificate & Report Viewer Hub */}
+      {isReportModalOpen && (
+        <ReportViewerModal
+          evaluationSession={evaluationSession}
+          testResults={testResults}
+          onClose={() => setIsReportModalOpen(false)}
+        />
       )}
     </div>
   );
