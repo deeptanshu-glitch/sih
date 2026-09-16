@@ -5,6 +5,7 @@ import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
 import manufacturerRoutes from './routes/manufacturerRoutes.js';
 import instrumentRoutes from './routes/instrumentRoutes.js';
+import calculationRoutes from './routes/calculationRoutes.js';
 import errorHandler from './middleware/errorHandler.js';
 
 const app = express();
@@ -50,6 +51,7 @@ app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 // 6. Routes
 app.use('/api/manufacturers', manufacturerRoutes);
 app.use('/api/instruments', instrumentRoutes);
+app.use('/api', calculationRoutes);
 
 // 7. Health Check Endpoint
 app.get('/health', (req, res) => {
