@@ -98,7 +98,7 @@ describe('NAWI Master Data Architecture API Integration Tests', () => {
 
       expect(res.statusCode).toEqual(400);
       expect(res.body.success).toBe(false);
-      expect(res.body.error).toContain('Duplicate field value');
+      expect(res.body.error).toContain('already exists');
     });
   });
 
