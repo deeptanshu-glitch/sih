@@ -51,7 +51,8 @@ export async function calculateMPE({
 
   // Read step limits dynamically from ruleConfig
   const steps = ruleConfigObj.limits.initial;
-  let baseMpeInE = 0.5;
+  // If load exceeds all defined step thresholds, it remains in the final MPE bracket
+  let baseMpeInE = steps.length > 0 ? steps[steps.length - 1].mpeInE : 1.5;
 
   for (const step of steps) {
     if (scaleIntervals <= step.maxLoadInE + 1e-9) {

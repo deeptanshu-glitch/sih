@@ -6,12 +6,20 @@ import rateLimit from 'express-rate-limit';
 import manufacturerRoutes from './routes/manufacturerRoutes.js';
 import instrumentRoutes from './routes/instrumentRoutes.js';
 import calculationRoutes from './routes/calculationRoutes.js';
+import evaluationRoutes from './routes/evaluationRoutes.js';
 import errorHandler from './middleware/errorHandler.js';
+
+import path from 'path';
 
 const app = express();
 
-// 1. Security Headers
-app.use(helmet());
+// 1. Security Headers (configured to allow PDF viewing & downloads)
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
 
 // 2. Request Logging (skip during test runs)
 if (process.env.NODE_ENV !== 'test') {
@@ -21,7 +29,7 @@ if (process.env.NODE_ENV !== 'test') {
 // 3. Rate Limiting (100 requests per 15 mins)
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100,
+  max: 200,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -44,13 +52,20 @@ app.use(
   })
 );
 
-// 5. Body Parsing with payload size limit (10kb)
-app.use(express.json({ limit: '10kb' }));
-app.use(express.urlencoded({ extended: true, limit: '10kb' }));
+// 5. Body Parsing (5mb for attachments/photos)
+app.use(express.json({ limit: '5mb' }));
+app.use(express.urlencoded({ extended: true, limit: '5mb' }));
 
-// 6. Routes
+// 6. Static File Serving for Generated Reports & Uploads
+const reportsDir = path.resolve(process.cwd(), 'uploads', 'reports');
+const uploadsDir = path.resolve(process.cwd(), 'uploads');
+app.use('/reports', express.static(reportsDir));
+app.use('/uploads', express.static(uploadsDir));
+
+// 7. API Routes
 app.use('/api/manufacturers', manufacturerRoutes);
 app.use('/api/instruments', instrumentRoutes);
+app.use('/api/evaluations', evaluationRoutes);
 app.use('/api', calculationRoutes);
 
 // 7. Health Check Endpoint
