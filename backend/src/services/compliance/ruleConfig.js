@@ -99,7 +99,7 @@ export const DEFAULT_OIML_RULES = [
       initial: [
         { maxLoadInE: 5000, mpeInE: 0.5 },
         { maxLoadInE: 20000, mpeInE: 1.0 },
-        { maxLoadInE: 100000, mpeInE: 1.5 },
+        { maxLoadInE: Infinity, mpeInE: 1.5 },
       ],
       serviceMultiplier: 2.0,
     },
@@ -116,7 +116,7 @@ export const DEFAULT_OIML_RULES = [
       initial: [
         { maxLoadInE: 500, mpeInE: 0.5 },
         { maxLoadInE: 2000, mpeInE: 1.0 },
-        { maxLoadInE: 10000, mpeInE: 1.5 },
+        { maxLoadInE: Infinity, mpeInE: 1.5 },
       ],
       serviceMultiplier: 2.0,
     },
@@ -133,7 +133,7 @@ export const DEFAULT_OIML_RULES = [
       initial: [
         { maxLoadInE: 50, mpeInE: 0.5 },
         { maxLoadInE: 200, mpeInE: 1.0 },
-        { maxLoadInE: 1000, mpeInE: 1.5 },
+        { maxLoadInE: Infinity, mpeInE: 1.5 },
       ],
       serviceMultiplier: 2.0,
     },
@@ -213,8 +213,9 @@ export const DEFAULT_OIML_RULES = [
     parameters: {
       extraLoadFactorD: 1.4, // Extra load = 1.4 * d
       minimumChangeInD: 1.0, // Indication must change by at least 1 * d
+      minimumDmg: 0.005, // Digital discrimination only applies when d >= 5 mg (Clause 3.8.2.2)
     },
-    description: 'An extra load equal to 1.4d smoothly placed shall increase indication by at least 1d',
+    description: 'An extra load equal to 1.4d smoothly placed shall increase indication by at least 1d. Applies only for type examination when d >= 5 mg.',
     active: true,
   },
   {
@@ -403,11 +404,12 @@ export const DEFAULT_OIML_RULES = [
     accuracyClass: 'ALL',
     parameters: {
       errorLimitMultiplierMpe: 1.0, // Measurement error <= MPE(L)
-      maxSpanDriftMultiplierMpe: 0.5, // Variation of errors between any two measurements <= 0.5 * MPE(L)
+      spanDriftLimitMultiplier: 0.5, // Span drift limit = max(0.5 * e, 0.5 * |MPE(L)|)
+      maxSpanDriftMultiplierMpe: 0.5, // Kept for backward compat reference; spanDriftLimitMultiplier is the active field
       minObservations: 8,
       comparison: '<=',
     },
-    description: 'Pattern approval test: error <= MPE and span drift between any two measurements <= 0.5 MPE',
+    description: 'Pattern approval test: error <= MPE and span drift between any two measurements <= max(0.5e, 0.5|MPE|). Exempt for Class I.',
     active: true,
   },
 ];

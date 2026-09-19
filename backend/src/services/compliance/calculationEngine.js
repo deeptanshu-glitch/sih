@@ -1248,15 +1248,16 @@ export async function calculateSpanStabilityTest({ instrument, observations, mod
   const maxError = Math.max(...errors);
   const maxSpanDrift = Math.round((maxError - minError) * 1e8) / 1e8;
 
-  // Clause 3.9.5: Span drift between any two measurements shall not exceed 0.5 MPE(L)
-  const spanDriftLimit = Math.round(0.5 * mpeResult.mpe * 1e8) / 1e8;
+  // Clause 3.9.5: Span drift between any two measurements shall not exceed max(0.5e, 0.5|MPE(L)|)
+  // The e-based floor ensures the limit is never tighter than 0.5e even when MPE < e.
+  const spanDriftLimit = Math.round(Math.max(0.5 * applicableE, 0.5 * Math.abs(mpeResult.mpe)) * 1e8) / 1e8;
   const driftPass = maxSpanDrift <= spanDriftLimit + 1e-9;
 
   const passed = allPointsWithinMPE && driftPass;
   const verdict = passed ? 'PASS' : 'FAIL';
   const explanation = passed
-    ? `PASS: Measurement errors <= MPE and span drift (${maxSpanDrift}) <= 0.5 MPE (${spanDriftLimit})`
-    : `FAIL: Span stability violated error limit or drift limit (0.5 MPE)`;
+    ? `PASS: Measurement errors <= MPE and span drift (${maxSpanDrift}) <= max(0.5e, 0.5|MPE|) (${spanDriftLimit})`
+    : `FAIL: Span stability violated error limit or drift limit (max(0.5e, 0.5|MPE|) = ${spanDriftLimit})`;
 
   return {
     testType: 'span_stability',

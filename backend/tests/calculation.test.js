@@ -141,6 +141,60 @@ describe('OIML R 76-1:2006 Calculation & Compliance Engine Test Suite', () => {
   });
 
   // =========================================================================
+  // 2b. Class II Table 3 Tiered Validation (Phase 6)
+  // =========================================================================
+  describe('2b. Class II Table 3 Tiered Validation (Phase 6)', () => {
+    it('[Phase 6 Required] should FAIL Class II when e >= 0.1 g and n < 5000', () => {
+      // e = 0.2 g => Tier 2 (minN = 5000). Max = 0.2 * 2000 = 400 g, n = 2000 < 5000 => FAIL
+      const res = validateInstrumentConfig({
+        maxCapacity: 400,
+        minCapacity: 10, // 10 / 0.2 = 50e (meets minCapacityFactor 50)
+        verificationScaleInterval: 0.2, // e = 0.2 g (Tier 2)
+        accuracyClass: 'II',
+      });
+      expect(res.valid).toBe(false);
+      // n = 400 / 0.2 = 2000, which is less than tier 2 minN = 5000
+      expect(res.errors.some((e) => e.includes('2000') && e.includes('5000'))).toBe(true);
+    });
+
+    it('[Phase 6] should PASS Class II when e >= 0.1 g and n >= 5000 and Min >= 50e', () => {
+      // e = 0.2 g => Tier 2. Max = 0.2 * 5000 = 1000 g. Min = 50 * 0.2 = 10 g.
+      const res = validateInstrumentConfig({
+        maxCapacity: 1000,
+        minCapacity: 10, // 10 / 0.2 = 50e (exactly meets Tier 2 minCapacityFactor = 50)
+        verificationScaleInterval: 0.2,
+        accuracyClass: 'II',
+      });
+      expect(res.valid).toBe(true);
+      expect(res.n).toBe(5000);
+    });
+
+    it('[Phase 6] should preserve Tier 1 Class II: PASS when e <= 0.05 g and n >= 100', () => {
+      // e = 0.01 g => Tier 1 (minN = 100). Max = 0.01 * 100 = 1 g. Min = 20 * 0.01 = 0.2 g.
+      const res = validateInstrumentConfig({
+        maxCapacity: 1,
+        minCapacity: 0.2,
+        verificationScaleInterval: 0.01, // e = 10 mg (Tier 1)
+        accuracyClass: 'II',
+      });
+      expect(res.valid).toBe(true);
+      expect(res.n).toBe(100);
+    });
+
+    it('[Phase 6] should FAIL Class II when Min < 50e for Tier 2 (e >= 0.1 g)', () => {
+      // e = 0.2 g, n = 5000 (passes), but Min = 5 g = 25e < 50e => FAIL
+      const res = validateInstrumentConfig({
+        maxCapacity: 1000,
+        minCapacity: 5, // 5 / 0.2 = 25e < 50e
+        verificationScaleInterval: 0.2,
+        accuracyClass: 'II',
+      });
+      expect(res.valid).toBe(false);
+      expect(res.errors.some((e) => e.includes('25') && e.includes('50'))).toBe(true);
+    });
+  });
+
+  // =========================================================================
   // 3. Accuracy Classes (OIML R 76 Table 3)
   // =========================================================================
   describe('3. Accuracy Classes Classification', () => {
@@ -255,6 +309,74 @@ describe('OIML R 76-1:2006 Calculation & Compliance Engine Test Suite', () => {
 
       const resIIIIAbove = await calculateMPE({ accuracyClass: 'IIII', load: 51, e: 1 });
       expect(resIIIIAbove.mpeInE).toBe(1.0);
+    });
+
+    // Regression Test (Phase 1): Table 6 Final MPE Bracket Unbounded Coverage
+    it('should NOT fall back to 0.5e when test load exceeds previous upper threshold (Table 6)', async () => {
+      // Class III: test load = 10,005e -> must be 1.5e, NOT 0.5e
+      const resIII = await calculateMPE({
+        accuracyClass: 'III',
+        load: 10005,
+        e: 1,
+        mode: 'initial',
+      });
+      expect(resIII.scaleIntervals).toBe(10005);
+      expect(resIII.mpeInE).toBe(1.5);
+      expect(resIII.mpe).toBe(1.5);
+
+      // Class III with e = 5: test load = 50,025 (10,005e) -> initial MPE = 1.5e = 7.5
+      const resIIIe5 = await calculateMPE({
+        accuracyClass: 'III',
+        load: 50025,
+        e: 5,
+        mode: 'initial',
+      });
+      expect(resIIIe5.scaleIntervals).toBe(10005);
+      expect(resIIIe5.mpeInE).toBe(1.5);
+      expect(resIIIe5.mpe).toBe(7.5);
+
+      // Class III in-service at 10,005e -> in-service MPE = 3.0e = 15.0
+      const resIIIService = await calculateMPE({
+        accuracyClass: 'III',
+        load: 50025,
+        e: 5,
+        mode: 'service',
+      });
+      expect(resIIIService.mpeInE).toBe(3.0);
+      expect(resIIIService.mpe).toBe(15.0);
+
+      // Class II: test load = 100,005e -> must be 1.5e, NOT 0.5e
+      const resII = await calculateMPE({
+        accuracyClass: 'II',
+        load: 100005,
+        e: 1,
+        mode: 'initial',
+      });
+      expect(resII.scaleIntervals).toBe(100005);
+      expect(resII.mpeInE).toBe(1.5);
+      expect(resII.mpe).toBe(1.5);
+
+      // Class IIII: test load = 1,005e -> must be 1.5e, NOT 0.5e
+      const resIIII = await calculateMPE({
+        accuracyClass: 'IIII',
+        load: 1005,
+        e: 1,
+        mode: 'initial',
+      });
+      expect(resIIII.scaleIntervals).toBe(1005);
+      expect(resIIII.mpeInE).toBe(1.5);
+      expect(resIIII.mpe).toBe(1.5);
+
+      // Class I: test load = 250,000e -> must be 1.5e
+      const resI = await calculateMPE({
+        accuracyClass: 'I',
+        load: 250000,
+        e: 1,
+        mode: 'initial',
+      });
+      expect(resI.scaleIntervals).toBe(250000);
+      expect(resI.mpeInE).toBe(1.5);
+      expect(resI.mpe).toBe(1.5);
     });
   });
 
@@ -872,7 +994,7 @@ describe('OIML R 76-1:2006 Calculation & Compliance Engine Test Suite', () => {
   });
 
   // =========================================================================
-  // 21. Test 14: Span Stability Test (Clause 3.9.5)
+  // 21. Test 14: Span Stability Test (Clause 3.9.5) — Phase 4
   // =========================================================================
   describe('21. Test 14: Span Stability Test (Clause 3.9.5)', () => {
     const instrument = {
@@ -882,8 +1004,9 @@ describe('OIML R 76-1:2006 Calculation & Compliance Engine Test Suite', () => {
       accuracyClass: 'III',
     };
 
-    it('should PASS when errors <= MPE and span drift <= 0.5 MPE', async () => {
-      // At load 14000g, MPE = 7.5g; 0.5 MPE = 3.75g
+    it('should PASS when errors <= MPE and span drift <= max(0.5e, 0.5|MPE|)', async () => {
+      // At load 14000g, e=5, MPE = 7.5g
+      // max(0.5e, 0.5|MPE|) = max(2.5, 3.75) = 3.75g
       const observations = {
         testLoad: 14000,
         measurements: [
@@ -896,18 +1019,129 @@ describe('OIML R 76-1:2006 Calculation & Compliance Engine Test Suite', () => {
       const res = await calculateSpanStabilityTest({ instrument, observations });
       expect(res.verdict).toBe('PASS');
       expect(res.calculations.maxSpanDrift).toBe(2);
+      expect(res.calculations.spanDriftLimit).toBe(3.75);
     });
 
-    it('should FAIL when span drift exceeds 0.5 MPE', async () => {
+    it('should FAIL when span drift exceeds max(0.5e, 0.5|MPE|)', async () => {
+      // At load 14000g, max(0.5e, 0.5|MPE|) = 3.75g; drift = 5 > 3.75 -> FAIL
       const observations = {
         testLoad: 14000,
         measurements: [
           { day: 0, indication: 14000, zeroIndication: 0 },
-          { day: 14, indication: 14005, zeroIndication: 0 }, // max drift = 5 > 3.75 -> FAIL
+          { day: 14, indication: 14005, zeroIndication: 0 },
         ],
       };
       const res = await calculateSpanStabilityTest({ instrument, observations });
       expect(res.verdict).toBe('FAIL');
+    });
+
+    it('[Phase 4 Regression] should PASS a drift of 0.4e when MPE = 0.5e (old impl would FAIL)', async () => {
+      // Class III, e = 5g. At load 2500g -> 500e -> MPE = 0.5e = 2.5g.
+      // Old limit: 0.5 * MPE = 0.5 * 2.5 = 1.25g
+      // New limit: max(0.5e, 0.5|MPE|) = max(2.5, 1.25) = 2.5g (= 0.5e)
+      // Drift = 0.4e = 2.0g -> must PASS under new formula, would FAIL under old formula.
+      const regressionInstrument = {
+        maxCapacity: 15000,
+        minCapacity: 100,
+        verificationScaleInterval: 5, // e = 5g
+        accuracyClass: 'III',
+      };
+      const observations = {
+        testLoad: 2500, // 500e -> MPE = 0.5e = 2.5g
+        measurements: [
+          { day: 0, indication: 2500, zeroIndication: 0 },
+          { day: 14, indication: 2502, zeroIndication: 0 }, // drift = 2g = 0.4e
+        ],
+      };
+      const res = await calculateSpanStabilityTest({ instrument: regressionInstrument, observations });
+      // spanDriftLimit = max(0.5*5, 0.5*2.5) = max(2.5, 1.25) = 2.5g
+      expect(res.calculations.spanDriftLimit).toBe(2.5);
+      // drift 2g <= 2.5g -> PASS
+      expect(res.verdict).toBe('PASS');
+    });
+  });
+
+  // =========================================================================
+  // 21b. Span Stability Applicability — Class I Exemption (Phase 4)
+  // =========================================================================
+  describe('21b. Span Stability Applicability — Class I Exemption', () => {
+    it('should mark span_stability NOT_APPLICABLE for Class I instruments', () => {
+      const classIInstrument = {
+        maxCapacity: 200,
+        minCapacity: 1,
+        verificationScaleInterval: 0.001,
+        scaleInterval: 0.001,
+        accuracyClass: 'I',
+        powerSource: '230V AC Mains',
+      };
+      const res = determineApplicableTests(classIInstrument, 'typeApproval');
+      const spanTest = res.tests.find((t) => t.testType === 'span_stability');
+      expect(spanTest.applicable).toBe(false);
+      expect(spanTest.reason).toContain('Class I');
+    });
+
+    it('should mark span_stability APPLICABLE for Class III electronic instruments', () => {
+      const classIIIInstrument = {
+        maxCapacity: 15000,
+        minCapacity: 100,
+        verificationScaleInterval: 5,
+        accuracyClass: 'III',
+        powerSource: '230V AC Mains',
+      };
+      const res = determineApplicableTests(classIIIInstrument, 'typeApproval');
+      const spanTest = res.tests.find((t) => t.testType === 'span_stability');
+      expect(spanTest.applicable).toBe(true);
+    });
+  });
+
+  // =========================================================================
+  // 21c. Digital Discrimination Applicability (Phase 5)
+  // =========================================================================
+  describe('21c. Digital Discrimination Applicability (Phase 5)', () => {
+    it('A. should mark discrimination NOT_APPLICABLE when d = 1 mg (d < 5 mg)', () => {
+      // d = 0.001g = 1mg < 5mg -> NOT_APPLICABLE
+      const instrument = {
+        maxCapacity: 200,
+        minCapacity: 1,
+        verificationScaleInterval: 0.001, // e = 1mg, also d = 1mg
+        scaleInterval: 0.001,
+        accuracyClass: 'I',
+      };
+      const res = determineApplicableTests(instrument, 'typeApproval');
+      const discTest = res.tests.find((t) => t.testType === 'discrimination');
+      expect(discTest.applicable).toBe(false);
+      expect(discTest.reason).toContain('1 mg');
+    });
+
+    it('B. should mark discrimination NOT_APPLICABLE for digital instrument during initialVerification', () => {
+      // d = 5g >= 5mg but evaluationType = initialVerification -> NOT_APPLICABLE
+      const instrument = {
+        maxCapacity: 15000,
+        minCapacity: 100,
+        verificationScaleInterval: 5,
+        scaleInterval: 5,
+        accuracyClass: 'III',
+        indicationType: 'Digital',
+      };
+      const res = determineApplicableTests(instrument, 'initialVerification');
+      const discTest = res.tests.find((t) => t.testType === 'discrimination');
+      expect(discTest.applicable).toBe(false);
+      expect(discTest.reason).toContain('initial verification');
+    });
+
+    it('C. should mark discrimination APPLICABLE for digital instrument with d >= 5 mg during typeApproval', () => {
+      // d = 5g = 5000mg >= 5mg AND typeApproval -> APPLICABLE
+      const instrument = {
+        maxCapacity: 15000,
+        minCapacity: 100,
+        verificationScaleInterval: 5,
+        scaleInterval: 5,
+        accuracyClass: 'III',
+        indicationType: 'Digital',
+      };
+      const res = determineApplicableTests(instrument, 'typeApproval');
+      const discTest = res.tests.find((t) => t.testType === 'discrimination');
+      expect(discTest.applicable).toBe(true);
     });
   });
 

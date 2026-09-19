@@ -96,10 +96,24 @@ export function determineApplicableTests(instrument, evaluationContext = 'typeAp
     {
       testType: 'discrimination',
       name: 'Discrimination Test',
-      applicable: isTypeApproval || isInitialVerification,
-      reason: (isTypeApproval || isInitialVerification)
-        ? 'Mandatory for indicating instruments during type approval and initial verification (Clause 3.8 & A.4.8)'
-        : 'Routine in-service inspection generally waives discrimination test unless metrological accuracy is suspect',
+      applicable: (() => {
+        if (!isTypeApproval) return false; // initialVerification and inService are NOT_APPLICABLE (type exam scope only)
+        if (!isAnalog) {
+          // Digital: only applies when d >= 5 mg (Clause 3.8.2.2)
+          const dVal = instrument?.scaleInterval ?? instrument?.verificationScaleInterval ?? 0;
+          if (dVal < 0.005) return false;
+        }
+        return true;
+      })(),
+      reason: (() => {
+        if (isInService) return 'Routine in-service inspection generally waives discrimination test unless metrological accuracy is suspect';
+        if (!isTypeApproval) return 'Digital discrimination applies during type examination only (Clause 3.8.2.2); NOT_APPLICABLE during initial verification';
+        if (!isAnalog) {
+          const dVal = instrument?.scaleInterval ?? instrument?.verificationScaleInterval ?? 0;
+          if (dVal < 0.005) return `Not applicable: digital discrimination requires d >= 5 mg (Clause 3.8.2.2); instrument d = ${dVal * 1000} mg`;
+        }
+        return 'Mandatory for indicating instruments during type approval and initial verification (Clause 3.8 & A.4.8)';
+      })(),
       ruleId: isAnalog ? 'DISCRIMINATION_ANALOG' : 'DISCRIMINATION_DIGITAL',
       oimlReference: 'OIML R 76-1:2006 Clause 3.8 & A.4.8',
       ruleVersion: 'R76-1:2006',
@@ -236,9 +250,11 @@ export function determineApplicableTests(instrument, evaluationContext = 'typeAp
     {
       testType: 'span_stability',
       name: 'Span Stability Test',
-      applicable: isTypeApproval && isElectronic,
+      applicable: isTypeApproval && isElectronic && instrument?.accuracyClass !== 'I',
       reason: !isElectronic
         ? 'Not applicable for non-electronic instruments'
+        : instrument?.accuracyClass === 'I'
+        ? 'Not applicable: Class I instruments are exempt from the span stability test (OIML R 76-1:2006 Clause 3.9.5)'
         : isTypeApproval
         ? 'Pattern approval test evaluating span drift over 28-day period (Clause 3.9.5 & A.6)'
         : 'Prolonged laboratory test for pattern approval only',
