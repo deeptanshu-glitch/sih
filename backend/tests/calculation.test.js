@@ -463,6 +463,41 @@ describe('OIML R 76-1:2006 Calculation & Compliance Engine Test Suite', () => {
         calculateEccentricityTest({ instrument, observations: { load: 5000, positions: {} } })
       ).rejects.toThrow('requires observation data for receptor positions');
     });
+
+    it('should PASS for rolling-load receptor when test load <= 0.8 * (Max + T+)', async () => {
+      // Max = 15000, 0.8 * 15000 = 12000. Load = 10000 <= 12000 -> PASS
+      const observations = {
+        load: 10000,
+        receptorType: 'rolling',
+        positions: {
+          start: 10000,
+          middle: 10002,
+          end: 10001,
+        },
+      };
+      const res = await calculateEccentricityTest({ instrument, observations });
+      expect(res.verdict).toBe('PASS');
+      expect(res.calculations.maxRollingLoad).toBe(12000);
+      expect(res.calculations.loadPassed).toBe(true);
+    });
+
+    it('should FAIL for rolling-load receptor when test load exceeds 0.8 * (Max + T+)', async () => {
+      // Max = 15000, 0.8 * 15000 = 12000. Load = 13000 > 12000 -> FAIL
+      const observations = {
+        load: 13000,
+        receptorType: 'rolling',
+        positions: {
+          start: 13000,
+          middle: 13000,
+          end: 13000,
+        },
+      };
+      const res = await calculateEccentricityTest({ instrument, observations });
+      expect(res.verdict).toBe('FAIL');
+      expect(res.calculations.maxRollingLoad).toBe(12000);
+      expect(res.calculations.loadPassed).toBe(false);
+      expect(res.explanation).toContain('exceeds maximum allowed load');
+    });
   });
 
   // =========================================================================
@@ -627,6 +662,47 @@ describe('OIML R 76-1:2006 Calculation & Compliance Engine Test Suite', () => {
         calculateTareTest({ instrument, observations: { tareLoad: 0, netLoad: 100 } })
       ).rejects.toThrow('requires a positive numeric tareLoad');
     });
+
+    it('should evaluate tare zero return and tare setting against e1 (not base e) for multi-interval instrument', async () => {
+      const miInstrument = {
+        maxCapacity: 15000,
+        minCapacity: 100,
+        verificationScaleInterval: 5, // base e = 5
+        accuracyClass: 'III',
+        multiIntervalRanges: [
+          { max: 3000, e: 1 }, // e1 = 1 != base e (5)
+          { max: 15000, e: 5 },
+        ],
+      };
+      // e1 = 1, zeroReturnLimit = 0.25 * e1 = 0.25. (Base e=5 would have allowed 1.25)
+      // zeroReturnAfterTare = 0.4 > 0.25 -> FAIL
+      const resFail = await calculateTareTest({
+        instrument: miInstrument,
+        observations: {
+          tareLoad: 1000,
+          netLoad: 2000,
+          netIndication: 2000,
+          zeroReturnAfterTare: 0.4,
+        },
+      });
+      expect(resFail.verdict).toBe('FAIL');
+      expect(resFail.limits.zeroReturnLimit).toBe(0.25);
+
+      // zeroReturnAfterTare = 0.2 <= 0.25 and tareSettingError = 0.2 <= 0.25 -> PASS
+      const resPass = await calculateTareTest({
+        instrument: miInstrument,
+        observations: {
+          tareLoad: 1000,
+          netLoad: 2000,
+          netIndication: 2000,
+          zeroReturnAfterTare: 0.2,
+          tareSettingError: 0.2,
+        },
+      });
+      expect(resPass.verdict).toBe('PASS');
+      expect(resPass.limits.zeroReturnLimit).toBe(0.25);
+      expect(resPass.limits.tareSettingLimit).toBe(0.25);
+    });
   });
 
   // =========================================================================
@@ -710,6 +786,35 @@ describe('OIML R 76-1:2006 Calculation & Compliance Engine Test Suite', () => {
         observations: { residualDeviation: 3.0 },
       });
       expect(res.verdict).toBe('FAIL');
+    });
+
+    it('should evaluate zero return against e1 (not base e) for multi-interval instrument', async () => {
+      const miInstrument = {
+        maxCapacity: 15000,
+        minCapacity: 100,
+        verificationScaleInterval: 5, // base e = 5
+        accuracyClass: 'III',
+        multiIntervalRanges: [
+          { max: 3000, e: 1 }, // e1 = 1 != base e (5)
+          { max: 15000, e: 5 },
+        ],
+      };
+      // e1 = 1 -> zeroReturnLimit = 0.5 * e1 = 0.5. (Base e=5 would have allowed 2.5)
+      // Deviation = 0.8 > 0.5 -> FAIL
+      const resFail = await calculateZeroReturnTest({
+        instrument: miInstrument,
+        observations: { residualDeviation: 0.8 },
+      });
+      expect(resFail.verdict).toBe('FAIL');
+      expect(resFail.limits.zeroReturnLimit).toBe(0.5);
+
+      // Deviation = 0.4 <= 0.5 -> PASS
+      const resPass = await calculateZeroReturnTest({
+        instrument: miInstrument,
+        observations: { residualDeviation: 0.4 },
+      });
+      expect(resPass.verdict).toBe('PASS');
+      expect(resPass.limits.zeroReturnLimit).toBe(0.5);
     });
   });
 
@@ -796,6 +901,46 @@ describe('OIML R 76-1:2006 Calculation & Compliance Engine Test Suite', () => {
       };
       const res = await calculateTemperatureEffectZeroTest({ instrument, observations });
       expect(res.verdict).toBe('FAIL');
+    });
+
+    it('should evaluate temperature effect against e1 (not base e) for multi-interval instrument', async () => {
+      const miInstrument = {
+        maxCapacity: 15000,
+        minCapacity: 100,
+        verificationScaleInterval: 5, // base e = 5
+        accuracyClass: 'III',
+        multiIntervalRanges: [
+          { max: 3000, e: 1 }, // e1 = 1 != base e (5)
+          { max: 15000, e: 5 },
+        ],
+      };
+      // e1 = 1, Class III allowed rate = 0.2 * e1 = 0.2 g / °C. (Base e=5 would have allowed 1.0 g / °C)
+      // deltaT = 10 (20 to 30°C). Allowed deltaZ = 0.2 * 10 = 2.0g.
+      // Drift = 3.0g -> rate = 0.3 > 0.2 -> FAIL
+      const resFail = await calculateTemperatureEffectZeroTest({
+        instrument: miInstrument,
+        observations: {
+          readings: [
+            { temperature: 20, zeroIndication: 0 },
+            { temperature: 30, zeroIndication: 3.0 },
+          ],
+        },
+      });
+      expect(resFail.verdict).toBe('FAIL');
+      expect(resFail.limits.allowedRatePerDegC).toBe(0.2);
+
+      // Drift = 1.5g -> rate = 0.15 <= 0.2 -> PASS
+      const resPass = await calculateTemperatureEffectZeroTest({
+        instrument: miInstrument,
+        observations: {
+          readings: [
+            { temperature: 20, zeroIndication: 0 },
+            { temperature: 30, zeroIndication: 1.5 },
+          ],
+        },
+      });
+      expect(resPass.verdict).toBe('PASS');
+      expect(resPass.limits.allowedRatePerDegC).toBe(0.2);
     });
   });
 
