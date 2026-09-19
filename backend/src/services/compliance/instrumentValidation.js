@@ -154,6 +154,13 @@ export function validateInstrumentConfig(instrument) {
     if (!multiVal.valid) {
       errors.push(...multiVal.errors);
     }
+    // Class III Table 4 ratio validation: Max1 / e2 >= 500
+    if (normalizedClass === 'III' && multiIntervalRanges.length >= 2) {
+      const ratio = multiIntervalRanges[0].max / multiIntervalRanges[1].e;
+      if (ratio < 500) {
+        errors.push(`Class III multi-interval ratio violation: Max1 (${multiIntervalRanges[0].max}) / e2 (${multiIntervalRanges[1].e}) = ${ratio} < 500`);
+      }
+    }
   }
 
   // 9. Informational / metrological checks

@@ -2,7 +2,7 @@ import { calculateMPE } from './mpeEngine.js';
 import { evaluateVerdict } from './verdictEngine.js';
 import { getRule } from './ruleConfig.js';
 import { validateInstrumentConfig } from './instrumentValidation.js';
-import { getApplicableE } from './multiIntervalHelper.js';
+import { getApplicableE, getSmallestE } from './multiIntervalHelper.js';
 
 /**
  * Calculation Engine
@@ -303,10 +303,32 @@ export async function calculateEccentricityTest({ instrument, observations, mode
     });
   }
 
-  const verdict = allPass ? 'PASS' : 'FAIL';
-  const explanation = allPass
-    ? `PASS: All ${evaluatedPositions.length} positions have corrected error |Ec| <= MPE (${mpeResult.mpe})`
-    : `FAIL: One or more eccentric positions exceed MPE (${mpeResult.mpe})`;
+  // OIML Clause 3.6.2.4: Rolling test load <= 0.8 * (Max + T+)
+  const maxCapacity = instrument.maxCapacity || instrument.Max || 0;
+  const additiveTare = instrument.maximumAdditiveTareEffect || observations.additiveTare || 0;
+  const rollingRule = rule?.parameters?.receptorSupportRules?.rolling;
+  const rollingFraction = typeof rollingRule?.fractionOfMax === 'number' ? rollingRule.fractionOfMax : 0.8;
+  const maxRollingLoad = Math.round(rollingFraction * (maxCapacity + additiveTare) * 1e8) / 1e8;
+
+  let loadPassed = true;
+  let loadExplanation = null;
+  if (receptorType === 'rolling' && maxCapacity > 0) {
+    if (load > maxRollingLoad + 1e-9) {
+      loadPassed = false;
+      loadExplanation = `Rolling test load (${load}) exceeds maximum allowed load ${rollingFraction} * (Max + T+) (${maxRollingLoad})`;
+    }
+  }
+
+  const passed = allPass && loadPassed;
+  const verdict = passed ? 'PASS' : 'FAIL';
+  let explanation = '';
+  if (!loadPassed) {
+    explanation = `FAIL: ${loadExplanation}`;
+  } else if (allPass) {
+    explanation = `PASS: All ${evaluatedPositions.length} positions have corrected error |Ec| <= MPE (${mpeResult.mpe})`;
+  } else {
+    explanation = `FAIL: One or more eccentric positions exceed MPE (${mpeResult.mpe})`;
+  }
 
   return {
     testType: 'eccentricity',
@@ -317,9 +339,11 @@ export async function calculateEccentricityTest({ instrument, observations, mode
       receptorType,
       zeroReading: E0,
       positions: evaluatedPositions,
+      ...(receptorType === 'rolling' ? { maxRollingLoad, loadPassed } : {}),
     },
     limits: {
       mpe: mpeResult.mpe,
+      ...(receptorType === 'rolling' ? { maxRollingLoad } : {}),
     },
     verdict,
     ruleId: rule?.ruleId || 'ECCENTRICITY_OIML',
@@ -333,6 +357,7 @@ export async function calculateEccentricityTest({ instrument, observations, mode
       receptorType,
       zeroReading: E0,
       positions: evaluatedPositions,
+      ...(receptorType === 'rolling' ? { maxRollingLoad, loadPassed } : {}),
     },
     appliedMPE: mpeResult.mpe,
   };
@@ -543,21 +568,21 @@ export async function calculateZeroSettingTest({ instrument, observations, mode 
   }
 
   const { zeroError, indication, deltaL, zeroSettingType = 'semi_automatic' } = observations;
-  const e = instrument.verificationScaleInterval;
+  const e1 = getSmallestE(instrument);
   const rule = await getRule('ZERO_SETTING_OIML');
 
   let actualZeroError = 0;
   if (zeroError !== undefined && zeroError !== null && typeof zeroError === 'number') {
     actualZeroError = Math.abs(zeroError);
   } else if (indication !== undefined && indication !== null && typeof indication === 'number') {
-    const P0 = calculateCorrectedIndication(indication, deltaL, e);
+    const P0 = calculateCorrectedIndication(indication, deltaL, e1);
     actualZeroError = Math.abs(Math.round((P0 - 0) * 1e8) / 1e8);
   } else {
     throw new Error('Zero-setting test requires observations.zeroError or observations.indication');
   }
 
-  // Clause 4.5.2: Effect of zero-setting device deviation shall not exceed 0.25 e
-  const zeroErrorLimit = Math.round(0.25 * e * 1e8) / 1e8;
+  // Clause 4.5.2: Effect of zero-setting device deviation shall not exceed 0.25 e1
+  const zeroErrorLimit = Math.round(0.25 * e1 * 1e8) / 1e8;
 
   const verdictResult = evaluateVerdict({
     actual: actualZeroError,
@@ -566,7 +591,7 @@ export async function calculateZeroSettingTest({ instrument, observations, mode 
     ruleId: rule?.ruleId || 'ZERO_SETTING_OIML',
     oimlReference: rule?.oimlReference || 'OIML R 76-1:2006 Clause 4.5.2 & A.4.1.2',
     ruleVersion: rule?.ruleVersion || 'R76-1:2006',
-    description: `Zero-setting deviation (${actualZeroError}) <= 0.25e (${zeroErrorLimit})`,
+    description: `Zero-setting deviation (${actualZeroError}) <= 0.25e1 (${zeroErrorLimit})`,
   });
 
   return {
@@ -624,6 +649,7 @@ export async function calculateTareTest({ instrument, observations, mode = 'init
   const { accuracyClass, verificationScaleInterval: e, multiIntervalRanges } = instrument;
   const rule = await getRule('TARE_OIML');
   const applicableE = getApplicableE(netLoad, e, multiIntervalRanges);
+  const e1 = getSmallestE(instrument);
 
   // Corrected net indication and net error (Clause 4.6.1)
   const P_net = calculateCorrectedIndication(netIndication, deltaL, applicableE);
@@ -647,18 +673,33 @@ export async function calculateTareTest({ instrument, observations, mode = 'init
     ruleVersion: rule?.ruleVersion || 'R76-1:2006',
   });
 
-  // Zero return check if provided (Clause 4.6.3: <= 0.25e)
+  // Zero return check if provided (Clause 4.6.4 / 4.6.3: <= 0.25 e1)
   let zeroReturnPassed = true;
-  let zeroReturnLimit = Math.round(0.25 * applicableE * 1e8) / 1e8;
+  let zeroReturnLimit = Math.round(0.25 * e1 * 1e8) / 1e8;
   if (zeroReturnAfterTare !== undefined && zeroReturnAfterTare !== null && typeof zeroReturnAfterTare === 'number') {
     zeroReturnPassed = Math.abs(zeroReturnAfterTare) <= zeroReturnLimit + 1e-9;
   }
 
-  const passed = netVerdict.passed && zeroReturnPassed;
+  // Tare setting accuracy check if provided (Clause 4.6.3: <= 0.25 e1 for multi-interval, 0.25 e otherwise)
+  let tareSettingPassed = true;
+  const tareSettingLimit = Math.round(0.25 * e1 * 1e8) / 1e8;
+  const tareSettingError = observations.tareSettingError ?? observations.tareZeroError ?? observations.tareSettingAccuracy;
+  if (tareSettingError !== undefined && tareSettingError !== null && typeof tareSettingError === 'number') {
+    tareSettingPassed = Math.abs(tareSettingError) <= tareSettingLimit + 1e-9;
+  }
+
+  const passed = netVerdict.passed && zeroReturnPassed && tareSettingPassed;
   const verdict = passed ? 'PASS' : 'FAIL';
-  const explanation = passed
-    ? `PASS: Net weighing error (${netError}) <= MPE (${mpeResult.mpe}) with tare load ${tareLoad}`
-    : `FAIL: Net weighing error (${netError}) exceeds MPE (${mpeResult.mpe}) under tare load ${tareLoad}`;
+  let explanation = '';
+  if (!netVerdict.passed) {
+    explanation = `FAIL: Net weighing error (${netError}) exceeds MPE (${mpeResult.mpe}) under tare load ${tareLoad}`;
+  } else if (!zeroReturnPassed) {
+    explanation = `FAIL: Zero return after tare removal (${zeroReturnAfterTare}) exceeds limit 0.25e1 (${zeroReturnLimit})`;
+  } else if (!tareSettingPassed) {
+    explanation = `FAIL: Tare setting error (${tareSettingError}) exceeds limit 0.25e1 (${tareSettingLimit})`;
+  } else {
+    explanation = `PASS: Net weighing error (${netError}) <= MPE (${mpeResult.mpe}) with tare load ${tareLoad}`;
+  }
 
   return {
     testType: 'tare',
@@ -672,10 +713,13 @@ export async function calculateTareTest({ instrument, observations, mode = 'init
       netError,
       zeroReturnAfterTare: zeroReturnAfterTare ?? null,
       zeroReturnPassed,
+      tareSettingError: tareSettingError ?? null,
+      tareSettingPassed,
     },
     limits: {
       netMPE: mpeResult.mpe,
       zeroReturnLimit,
+      tareSettingLimit,
     },
     verdict,
     ruleId: rule?.ruleId || 'TARE_OIML',
@@ -787,7 +831,7 @@ export async function calculateZeroReturnTest({ instrument, observations, mode =
   }
 
   const { initialZero = 0, finalZero, residualDeviation } = observations;
-  const e = instrument.verificationScaleInterval;
+  const e1 = getSmallestE(instrument);
   const rule = await getRule('ZERO_RETURN_OIML');
 
   let deviation = 0;
@@ -799,8 +843,8 @@ export async function calculateZeroReturnTest({ instrument, observations, mode =
     throw new Error('Zero return test requires observations.finalZero or observations.residualDeviation');
   }
 
-  // Clause 3.9.4.2: Zero deviation before and after load removal shall not exceed 0.5 e
-  const zeroReturnLimit = Math.round(0.5 * e * 1e8) / 1e8;
+  // Clause 3.9.4.2: Zero deviation before and after load removal shall not exceed 0.5 e1 (or 0.5 e)
+  const zeroReturnLimit = Math.round(0.5 * e1 * 1e8) / 1e8;
 
   const verdictResult = evaluateVerdict({
     actual: deviation,
@@ -809,7 +853,7 @@ export async function calculateZeroReturnTest({ instrument, observations, mode =
     ruleId: rule?.ruleId || 'ZERO_RETURN_OIML',
     oimlReference: rule?.oimlReference || 'OIML R 76-1:2006 Clause 3.9.4.2 & A.4.11.2',
     ruleVersion: rule?.ruleVersion || 'R76-1:2006',
-    description: `Zero return deviation (${deviation}) <= 0.5e (${zeroReturnLimit})`,
+    description: `Zero return deviation (${deviation}) <= 0.5e1 (${zeroReturnLimit})`,
   });
 
   return {
@@ -944,14 +988,15 @@ export async function calculateTemperatureEffectZeroTest({ instrument, observati
     throw new Error('Temperature effect on zero test requires at least 2 temperature/zero readings in observations.readings');
   }
 
-  const { accuracyClass, verificationScaleInterval: e } = instrument;
+  const { accuracyClass } = instrument;
+  const e1 = getSmallestE(instrument);
   const rule = await getRule('TEMP_EFFECT_ZERO_OIML');
 
   // Clause 3.9.2.3:
-  // Class I: max 1e per 1°C
-  // Class II, III, IIII: max 1e per 5°C (i.e. 0.2e per °C)
+  // Class I: max 1 e1 per 1°C
+  // Class II, III, IIII: max 1 e1 per 5°C (i.e. 0.2 e1 per °C)
   const isClassI = accuracyClass === 'I';
-  const allowedRatePerDegC = isClassI ? e : Math.round(0.2 * e * 1e8) / 1e8;
+  const allowedRatePerDegC = isClassI ? e1 : Math.round(0.2 * e1 * 1e8) / 1e8;
 
   let allPass = true;
   const evaluatedSteps = [];
