@@ -83,21 +83,21 @@ export default function ZeroSettingTestForm({ instrument, evaluationId, operator
       result={result}
       validationError={validationError}
     >
-      <div className="space-y-5">
-        <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 text-xs text-slate-300">
-          <strong className="text-white block mb-1">Clause 4.5.2 Rule:</strong>
-          The effect of the zero-setting device deviation shall not exceed <span className="font-mono text-cyan-300 font-bold">0.25 e</span> ({zeroLimit}g).
+      <div className="space-y-4">
+        <div className="bg-[#F8F9FA] border border-slate-300 rounded-[2px] p-3 text-xs text-slate-800">
+          <strong className="text-[#003366] block mb-1">Clause 4.5.2 Rule:</strong>
+          The effect of the zero-setting device deviation shall not exceed <span className="font-mono text-[#003366] font-bold">0.25 e</span> ({zeroLimit}g).
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-950/40 border border-slate-800 rounded-xl p-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#F8F9FA] border border-slate-300 rounded-[2px] p-3.5 text-xs">
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+            <label className="block font-bold text-[#003366] mb-1">
               Zero-Setting Device Type
             </label>
             <select
               value={zeroSettingType}
               onChange={(e) => setZeroSettingType(e.target.value)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white border border-slate-300 rounded-[2px] px-3 py-1.5 text-slate-900 text-xs focus:outline-none focus:border-[#003366]"
             >
               <option value="semi_automatic">Semi-Automatic (Pushbutton zero)</option>
               <option value="automatic">Automatic Zero-Tracking</option>
@@ -107,15 +107,15 @@ export default function ZeroSettingTestForm({ instrument, evaluationId, operator
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+            <label className="block font-bold text-[#003366] mb-1">
               Data Entry Mode
             </label>
-            <div className="flex rounded-lg bg-slate-800 p-0.5 border border-slate-700">
+            <div className="flex rounded-[2px] bg-slate-200 p-0.5 border border-slate-300">
               <button
                 type="button"
                 onClick={() => setInputMode('turning_point')}
-                className={`flex-1 text-xs py-1 rounded-md font-medium transition-colors ${
-                  inputMode === 'turning_point' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-white'
+                className={`flex-1 text-xs py-1 rounded-[2px] font-bold transition-colors ${
+                  inputMode === 'turning_point' ? 'bg-[#003366] text-white shadow-xs' : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
                 Turning Point (I + ΔL)
@@ -123,8 +123,8 @@ export default function ZeroSettingTestForm({ instrument, evaluationId, operator
               <button
                 type="button"
                 onClick={() => setInputMode('direct_error')}
-                className={`flex-1 text-xs py-1 rounded-md font-medium transition-colors ${
-                  inputMode === 'direct_error' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-white'
+                className={`flex-1 text-xs py-1 rounded-[2px] font-bold transition-colors ${
+                  inputMode === 'direct_error' ? 'bg-[#003366] text-white shadow-xs' : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
                 Direct Deviation (E₀)
@@ -134,9 +134,9 @@ export default function ZeroSettingTestForm({ instrument, evaluationId, operator
         </div>
 
         {inputMode === 'turning_point' ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-950/60 border border-slate-800 rounded-xl p-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#F8F9FA] border border-slate-300 rounded-[2px] p-3.5 text-xs">
             <div>
-              <label className="block text-xs font-semibold text-slate-200 mb-1">
+              <label className="block font-bold text-[#003366] mb-1">
                 No-Load Indication (I)
               </label>
               <input
@@ -144,11 +144,11 @@ export default function ZeroSettingTestForm({ instrument, evaluationId, operator
                 step="any"
                 value={indication}
                 onChange={(e) => setIndication(parseFloat(e.target.value) || 0)}
-                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+                className="w-full bg-white border border-slate-300 rounded-[2px] px-3 py-1 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-200 mb-1">
+              <label className="block font-bold text-[#003366] mb-1">
                 Turning Point Load (ΔL)
               </label>
               <input
@@ -156,14 +156,14 @@ export default function ZeroSettingTestForm({ instrument, evaluationId, operator
                 step="any"
                 value={deltaL}
                 onChange={(e) => setDeltaL(parseFloat(e.target.value) || 0)}
-                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+                className="w-full bg-white border border-slate-300 rounded-[2px] px-3 py-1 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366]"
               />
               <span className="text-[10px] text-slate-500 mt-1 block">Nominal 0.5e = {e / 2}g</span>
             </div>
           </div>
         ) : (
-          <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4">
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+          <div className="bg-[#F8F9FA] border border-slate-300 rounded-[2px] p-3.5 text-xs">
+            <label className="block font-bold text-[#003366] mb-1">
               Residual Zero Error (E₀ in grams)
             </label>
             <input
@@ -171,7 +171,7 @@ export default function ZeroSettingTestForm({ instrument, evaluationId, operator
               step="any"
               value={zeroError}
               onChange={(e) => setZeroError(parseFloat(e.target.value) || 0)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white border border-slate-300 rounded-[2px] px-3 py-1 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366]"
             />
           </div>
         )}

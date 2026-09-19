@@ -147,20 +147,20 @@ export default function TemperatureTestForm({ instrument, evaluationId, operator
       result={result}
       validationError={validationError}
     >
-      <div className="space-y-6">
-        <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 text-xs text-slate-300">
-          <strong className="text-white block mb-1">Clause 3.9.2.1 Static Temperature Sequence:</strong>
+      <div className="space-y-4">
+        <div className="bg-[#F8F9FA] border border-slate-300 rounded-[2px] p-3 text-xs text-slate-800">
+          <strong className="text-[#003366] block mb-1">Clause 3.9.2.1 Static Temperature Sequence:</strong>
           Pattern approval verification at reference temperature (20°C), prescribed high limit (e.g. +40°C), and low limit (e.g. -10°C).
         </div>
 
         {/* Temperature Run Series */}
-        <div className="space-y-4">
+        <div className="space-y-3">
           {runs.map((run, rIdx) => (
-            <div key={rIdx} className="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3 shadow-inner">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
+            <div key={rIdx} className="bg-white border border-slate-300 rounded-[2px] p-4 space-y-3 shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-2.5">
                 <div className="flex items-center gap-2">
-                  <Thermometer className="w-4 h-4 text-amber-400" />
-                  <span className="text-xs font-bold text-slate-200">
+                  <Thermometer className="w-4 h-4 text-[#FF9933]" />
+                  <span className="text-xs font-bold text-[#003366]">
                     Chamber Temperature Step #{rIdx + 1}:
                   </span>
                   <div className="flex items-center gap-1">
@@ -169,9 +169,9 @@ export default function TemperatureTestForm({ instrument, evaluationId, operator
                       step="any"
                       value={run.temperature}
                       onChange={(e) => handleUpdateRunTemp(rIdx, e.target.value)}
-                      className="w-20 bg-slate-800 border border-slate-700 rounded px-2 py-0.5 font-mono text-white text-xs font-bold text-center"
+                      className="w-20 bg-[#F8F9FA] border border-slate-300 rounded-[2px] px-2 py-0.5 font-mono text-slate-900 text-xs font-bold text-center"
                     />
-                    <span className="text-xs text-slate-400">°C</span>
+                    <span className="text-xs text-slate-600 font-bold">°C</span>
                   </div>
                 </div>
 
@@ -179,65 +179,65 @@ export default function TemperatureTestForm({ instrument, evaluationId, operator
                   type="button"
                   onClick={() => handleRemoveRun(rIdx)}
                   disabled={runs.length <= 1}
-                  className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-rose-400 disabled:opacity-20"
+                  className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-red-600 disabled:opacity-20"
                 >
-                  <Trash2 className="w-3 h-3" />
-                  <span>Remove Temperature Step</span>
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Remove Step</span>
                 </button>
               </div>
 
               {/* Points in Run */}
-              <div className="overflow-x-auto rounded-lg border border-slate-800/80">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead className="bg-slate-900 text-slate-400 uppercase font-semibold text-[10px] tracking-wider border-b border-slate-800">
+              <div className="overflow-x-auto">
+                <table className="gov-table">
+                  <thead>
                     <tr>
-                      <th className="p-2.5">Point</th>
-                      <th className="p-2.5">Load L (g)</th>
-                      <th className="p-2.5">Indication I (g)</th>
-                      <th className="p-2.5">Turning Pt ΔL (g)</th>
-                      <th className="p-2.5 text-center">Action</th>
+                      <th className="w-12 text-center">Point</th>
+                      <th>Load L (g)</th>
+                      <th>Indication I (g)</th>
+                      <th>Turning Pt ΔL (g)</th>
+                      <th className="text-center w-16">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/60 bg-slate-950/40">
+                  <tbody>
                     {run.points.map((pt, pIdx) => (
                       <tr key={pIdx}>
-                        <td className="p-2.5 font-mono text-slate-500">#{pIdx + 1}</td>
-                        <td className="p-2.5">
+                        <td className="text-center font-mono text-slate-600 font-bold">#{pIdx + 1}</td>
+                        <td>
                           <input
                             type="number"
                             step="any"
                             value={pt.load}
                             onChange={(e) => handleUpdatePoint(rIdx, pIdx, 'load', e.target.value)}
-                            className="w-24 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-white font-mono text-xs"
+                            className="w-24 bg-white border border-slate-300 rounded-[2px] px-2 py-1 text-slate-900 font-mono text-xs focus:outline-none focus:border-[#003366]"
                           />
                         </td>
-                        <td className="p-2.5">
+                        <td>
                           <input
                             type="number"
                             step="any"
                             value={pt.indication}
                             onChange={(e) => handleUpdatePoint(rIdx, pIdx, 'indication', e.target.value)}
-                            className="w-24 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-white font-mono text-xs"
+                            className="w-24 bg-white border border-slate-300 rounded-[2px] px-2 py-1 text-slate-900 font-mono text-xs focus:outline-none focus:border-[#003366]"
                           />
                         </td>
-                        <td className="p-2.5">
+                        <td>
                           <input
                             type="number"
                             step="any"
                             value={pt.deltaL ?? ''}
                             onChange={(e) => handleUpdatePoint(rIdx, pIdx, 'deltaL', e.target.value)}
-                            className="w-20 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-white font-mono text-xs"
+                            className="w-20 bg-white border border-slate-300 rounded-[2px] px-2 py-1 text-slate-900 font-mono text-xs focus:outline-none focus:border-[#003366]"
                             placeholder="0.5e"
                           />
                         </td>
-                        <td className="p-2.5 text-center">
+                        <td className="text-center">
                           <button
                             type="button"
                             onClick={() => handleRemovePointFromRun(rIdx, pIdx)}
                             disabled={run.points.length <= 1}
-                            className="p-1 text-slate-500 hover:text-rose-400 disabled:opacity-20"
+                            className="p-1 text-slate-400 hover:text-red-600 disabled:opacity-20"
                           >
-                            <Trash2 className="w-3 h-3" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </td>
                       </tr>
@@ -249,10 +249,10 @@ export default function TemperatureTestForm({ instrument, evaluationId, operator
               <button
                 type="button"
                 onClick={() => handleAddPointToRun(rIdx)}
-                className="inline-flex items-center gap-1 text-[11px] text-slate-300 bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded border border-slate-700"
+                className="inline-flex items-center gap-1 text-xs text-slate-700 bg-white hover:bg-slate-100 px-2.5 py-1 rounded-[2px] border border-slate-300 font-semibold"
               >
-                <Plus className="w-3 h-3 text-indigo-400" />
-                <span>Add Load Point to {run.temperature}°C Step</span>
+                <Plus className="w-3 h-3 text-[#003366]" />
+                <span>Add Point to {run.temperature}°C Step</span>
               </button>
             </div>
           ))}
@@ -261,9 +261,9 @@ export default function TemperatureTestForm({ instrument, evaluationId, operator
         <button
           type="button"
           onClick={handleAddRun}
-          className="inline-flex items-center gap-1.5 text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs text-slate-700 bg-white hover:bg-slate-100 px-3 py-1.5 rounded-[2px] border border-slate-300 font-semibold transition-colors"
         >
-          <Plus className="w-3.5 h-3.5 text-indigo-400" />
+          <Plus className="w-3.5 h-3.5 text-[#003366]" />
           <span>Add New Temperature Step (e.g. -10°C, 40°C)</span>
         </button>
       </div>

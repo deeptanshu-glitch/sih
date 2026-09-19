@@ -110,17 +110,17 @@ export default function SpanStabilityTestForm({ instrument, evaluationId, operat
       validationError={validationError}
     >
       <div className="space-y-4">
-        <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 text-xs text-slate-300">
-          <strong className="text-white block mb-1">Clause 3.9.5 Span Stability (28-day evaluation):</strong>
-          Errors shall remain within MPE and maximum span drift between any two measurements shall not exceed <span className="font-mono text-cyan-300 font-bold">0.5 MPE</span>.
+        <div className="bg-[#F8F9FA] border border-slate-300 rounded-[2px] p-3 text-xs text-slate-800">
+          <strong className="text-[#003366] block mb-1">Clause 3.9.5 Span Stability (28-day evaluation):</strong>
+          Errors shall remain within MPE and maximum span drift between any two measurements shall not exceed <span className="font-mono text-[#003366] font-bold">0.5 MPE</span>.
         </div>
 
-        <div className="bg-slate-950/40 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="bg-[#F8F9FA] border border-slate-300 rounded-[2px] p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
           <div>
-            <label className="block text-xs font-semibold text-slate-200">
+            <label className="block font-bold text-[#003366]">
               Reference Test Load (Near Max)
             </label>
-            <p className="text-[11px] text-slate-500">Standard test load applied at each measurement interval</p>
+            <p className="text-[11px] text-slate-600">Standard test load applied at each measurement interval</p>
           </div>
           <div className="flex items-center gap-2">
             <input
@@ -128,73 +128,73 @@ export default function SpanStabilityTestForm({ instrument, evaluationId, operat
               step="any"
               value={testLoad}
               onChange={(e) => setTestLoad(parseFloat(e.target.value) || 0)}
-              className="w-32 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-right font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-32 bg-white border border-slate-300 rounded-[2px] px-3 py-1 text-right font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366]"
             />
-            <span className="text-xs text-slate-400">grams</span>
+            <span className="text-xs text-slate-700 font-semibold">grams</span>
           </div>
         </div>
 
         {/* Measurements Table */}
-        <div className="overflow-x-auto rounded-xl border border-slate-800">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-slate-950 text-slate-400 uppercase font-semibold text-[10px] tracking-wider border-b border-slate-800">
+        <div className="overflow-x-auto">
+          <table className="gov-table">
+            <thead>
               <tr>
-                <th className="p-3">Day</th>
-                <th className="p-3">Zero Indication (g)</th>
-                <th className="p-3">Load Indication (g)</th>
-                <th className="p-3">Turning Pt ΔL (g)</th>
-                <th className="p-3 text-center">Action</th>
+                <th className="w-24">Day</th>
+                <th>Zero Indication (g)</th>
+                <th>Load Indication (g)</th>
+                <th>Turning Pt ΔL (g)</th>
+                <th className="text-center w-16">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 bg-slate-900/50">
+            <tbody>
               {measurements.map((m, idx) => (
-                <tr key={idx} className="hover:bg-slate-800/40">
-                  <td className="p-3">
+                <tr key={idx}>
+                  <td>
                     <div className="flex items-center gap-1 font-mono">
-                      <span className="text-slate-500">Day</span>
+                      <span className="text-slate-600 font-bold">Day</span>
                       <input
                         type="number"
                         step="any"
                         value={m.day}
                         onChange={(e) => handleUpdateMeasurement(idx, 'day', e.target.value)}
-                        className="w-14 bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-white text-xs text-center"
+                        className="w-14 bg-white border border-slate-300 rounded-[2px] px-1.5 py-0.5 text-slate-900 text-xs text-center"
                       />
                     </div>
                   </td>
-                  <td className="p-3">
+                  <td>
                     <input
                       type="number"
                       step="any"
                       value={m.zeroIndication}
                       onChange={(e) => handleUpdateMeasurement(idx, 'zeroIndication', e.target.value)}
-                      className="w-24 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-white font-mono text-xs"
+                      className="w-24 bg-white border border-slate-300 rounded-[2px] px-2 py-1 text-slate-900 font-mono text-xs focus:outline-none focus:border-[#003366]"
                     />
                   </td>
-                  <td className="p-3">
+                  <td>
                     <input
                       type="number"
                       step="any"
                       value={m.indication}
                       onChange={(e) => handleUpdateMeasurement(idx, 'indication', e.target.value)}
-                      className="w-28 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-white font-mono text-xs"
+                      className="w-28 bg-white border border-slate-300 rounded-[2px] px-2 py-1 text-slate-900 font-mono text-xs focus:outline-none focus:border-[#003366]"
                     />
                   </td>
-                  <td className="p-3">
+                  <td>
                     <input
                       type="number"
                       step="any"
                       value={m.deltaL ?? ''}
                       onChange={(e) => handleUpdateMeasurement(idx, 'deltaL', e.target.value === '' ? null : parseFloat(e.target.value))}
-                      className="w-20 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-white font-mono text-xs"
+                      className="w-20 bg-white border border-slate-300 rounded-[2px] px-2 py-1 text-slate-900 font-mono text-xs focus:outline-none focus:border-[#003366]"
                       placeholder="0.5e"
                     />
                   </td>
-                  <td className="p-3 text-center">
+                  <td className="text-center">
                     <button
                       type="button"
                       onClick={() => handleRemoveMeasurement(idx)}
                       disabled={measurements.length <= 2}
-                      className="p-1 text-slate-500 hover:text-rose-400 disabled:opacity-20"
+                      className="p-1 text-slate-400 hover:text-red-600 disabled:opacity-20"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -208,9 +208,9 @@ export default function SpanStabilityTestForm({ instrument, evaluationId, operat
         <button
           type="button"
           onClick={handleAddMeasurement}
-          className="inline-flex items-center gap-1.5 text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 transition-colors"
+          className="inline-flex items-center gap-1 text-xs text-slate-700 bg-white hover:bg-slate-100 px-3 py-1.5 rounded-[2px] border border-slate-300 font-semibold transition-colors"
         >
-          <Plus className="w-3.5 h-3.5 text-indigo-400" />
+          <Plus className="w-3.5 h-3.5 text-[#003366]" />
           <span>Add Measurement Point</span>
         </button>
       </div>

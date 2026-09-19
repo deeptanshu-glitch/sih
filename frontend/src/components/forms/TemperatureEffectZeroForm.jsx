@@ -98,49 +98,49 @@ export default function TemperatureEffectZeroForm({ instrument, evaluationId, op
       validationError={validationError}
     >
       <div className="space-y-4">
-        <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 text-xs text-slate-300">
-          <strong className="text-white block mb-1">Clause 3.9.2.3 Thermal Zero Stability Rule:</strong>
-          The zero indication shall not vary by more than <span className="font-mono text-cyan-300 font-bold">{allowedRate} g / °C</span> ({isClassI ? '1e per 1°C for Class I' : '1e per 5°C (0.2e / °C)'}).
+        <div className="bg-[#F8F9FA] border border-slate-300 rounded-[2px] p-3 text-xs text-slate-800">
+          <strong className="text-[#003366] block mb-1">Clause 3.9.2.3 Thermal Zero Stability Rule:</strong>
+          The zero indication shall not vary by more than <span className="font-mono text-[#003366] font-bold">{allowedRate} g / °C</span> ({isClassI ? '1e per 1°C for Class I' : '1e per 5°C (0.2e / °C)'}).
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-slate-800">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-slate-950 text-slate-400 uppercase font-semibold text-[10px] tracking-wider border-b border-slate-800">
+        <div className="overflow-x-auto">
+          <table className="gov-table">
+            <thead>
               <tr>
-                <th className="p-3">Sequence</th>
-                <th className="p-3">Chamber Temp (°C)</th>
-                <th className="p-3">No-Load Zero Indication (g)</th>
-                <th className="p-3 text-center">Action</th>
+                <th className="w-24">Sequence</th>
+                <th>Chamber Temp (°C)</th>
+                <th>No-Load Zero Indication (g)</th>
+                <th className="text-center w-16">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 bg-slate-900/50">
+            <tbody>
               {readings.map((r, idx) => (
-                <tr key={idx} className="hover:bg-slate-800/40">
-                  <td className="p-3 font-mono text-slate-500">Step #{idx + 1}</td>
-                  <td className="p-3">
+                <tr key={idx}>
+                  <td className="font-mono text-slate-600 font-bold">Step #{idx + 1}</td>
+                  <td>
                     <input
                       type="number"
                       step="any"
                       value={r.temperature}
                       onChange={(e) => handleUpdateReading(idx, 'temperature', e.target.value)}
-                      className="w-28 bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-white font-mono text-xs focus:outline-none"
+                      className="w-28 bg-white border border-slate-300 rounded-[2px] px-2.5 py-1 text-slate-900 font-mono text-xs focus:outline-none focus:border-[#003366]"
                     />
                   </td>
-                  <td className="p-3">
+                  <td>
                     <input
                       type="number"
                       step="any"
                       value={r.zeroIndication}
                       onChange={(e) => handleUpdateReading(idx, 'zeroIndication', e.target.value)}
-                      className="w-28 bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-white font-mono text-xs focus:outline-none"
+                      className="w-28 bg-white border border-slate-300 rounded-[2px] px-2.5 py-1 text-slate-900 font-mono text-xs focus:outline-none focus:border-[#003366]"
                     />
                   </td>
-                  <td className="p-3 text-center">
+                  <td className="text-center">
                     <button
                       type="button"
                       onClick={() => handleRemoveReading(idx)}
                       disabled={readings.length <= 2}
-                      className="p-1 text-slate-500 hover:text-rose-400 disabled:opacity-20"
+                      className="p-1 text-slate-400 hover:text-red-600 disabled:opacity-20"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -154,9 +154,9 @@ export default function TemperatureEffectZeroForm({ instrument, evaluationId, op
         <button
           type="button"
           onClick={handleAddReading}
-          className="inline-flex items-center gap-1.5 text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 transition-colors"
+          className="inline-flex items-center gap-1 text-xs text-slate-700 bg-white hover:bg-slate-100 px-3 py-1.5 rounded-[2px] border border-slate-300 font-semibold transition-colors"
         >
-          <Plus className="w-3.5 h-3.5 text-indigo-400" />
+          <Plus className="w-3.5 h-3.5 text-[#003366]" />
           <span>Add Temperature Step</span>
         </button>
       </div>

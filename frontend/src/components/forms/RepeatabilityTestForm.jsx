@@ -105,15 +105,15 @@ export default function RepeatabilityTestForm({ instrument, evaluationId, operat
       result={result}
       validationError={validationError}
     >
-      <div className="space-y-5">
+      <div className="space-y-4">
         {/* Test Load Input */}
-        <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="bg-[#F8F9FA] border border-slate-300 rounded-[2px] p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
           <div>
-            <label className="block text-xs font-semibold text-slate-200">
+            <label className="block font-bold text-[#003366]">
               Constant Test Load (L)
             </label>
-            <p className="text-[11px] text-slate-500">
-              Typically conducted at 0.5 Max and near Max (Clause 3.6.1).
+            <p className="text-[11px] text-slate-600">
+              Typically conducted at 0.5 Max and near Max as per Clause 3.6.1.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -122,31 +122,31 @@ export default function RepeatabilityTestForm({ instrument, evaluationId, operat
               step="any"
               value={load}
               onChange={(e) => setLoad(parseFloat(e.target.value) || 0)}
-              className="w-32 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-right font-mono text-white text-sm focus:outline-none focus:border-indigo-500"
+              className="w-32 bg-white border border-slate-300 rounded-[2px] px-3 py-1 text-right font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366]"
               required
             />
-            <span className="text-xs text-slate-400 font-medium">grams</span>
+            <span className="text-xs text-slate-700 font-semibold">grams</span>
           </div>
         </div>
 
-        {/* Readings Input Cards */}
-        <div className="space-y-3">
+        {/* Readings Input Grid */}
+        <div className="space-y-2.5">
           <div className="flex items-center justify-between">
-            <label className="block text-xs font-semibold text-slate-200">
+            <label className="block text-xs font-bold text-[#003366] uppercase">
               Repeated Weighing Readings ({readings.length} recorded)
             </label>
-            <span className="text-[11px] text-slate-400">
+            <span className="text-[11px] text-slate-500">
               Min 2 readings required (3 recommended)
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
             {readings.map((reading, idx) => (
               <div
                 key={idx}
-                className="bg-slate-950/80 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2"
+                className="bg-white border border-slate-300 rounded-[2px] p-2.5 flex items-center justify-between gap-2"
               >
-                <span className="text-xs font-mono text-slate-400">
+                <span className="text-xs font-mono font-bold text-slate-600">
                   #{idx + 1}
                 </span>
                 <input
@@ -154,13 +154,13 @@ export default function RepeatabilityTestForm({ instrument, evaluationId, operat
                   step="any"
                   value={reading}
                   onChange={(e) => handleUpdateReading(idx, e.target.value)}
-                  className="w-28 bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1 text-right font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+                  className="w-28 bg-[#F8F9FA] border border-slate-300 rounded-[2px] px-2.5 py-1 text-right font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366]"
                 />
                 <button
                   type="button"
                   onClick={() => handleRemoveReading(idx)}
                   disabled={readings.length <= 2}
-                  className="p-1 text-slate-500 hover:text-rose-400 disabled:opacity-20"
+                  className="p-1 text-slate-400 hover:text-red-600 disabled:opacity-20"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -171,26 +171,26 @@ export default function RepeatabilityTestForm({ instrument, evaluationId, operat
           <button
             type="button"
             onClick={handleAddReading}
-            className="inline-flex items-center gap-1.5 text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 transition-colors"
+            className="inline-flex items-center gap-1 text-xs text-slate-700 bg-white hover:bg-slate-100 px-3 py-1.5 rounded-[2px] border border-slate-300 font-semibold transition-colors"
           >
-            <Plus className="w-3.5 h-3.5 text-indigo-400" />
+            <Plus className="w-3.5 h-3.5 text-[#003366]" />
             <span>Add Additional Reading</span>
           </button>
         </div>
 
         {/* Live Spread Summary */}
-        <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 grid grid-cols-3 gap-2 text-center text-xs">
+        <div className="bg-[#F8F9FA] border border-slate-300 rounded-[2px] p-3 grid grid-cols-3 gap-2 text-center text-xs">
           <div>
-            <span className="text-slate-500 block text-[10px]">Min Reading</span>
-            <strong className="font-mono text-slate-300">{minVal} g</strong>
+            <span className="text-slate-500 block text-[10px] uppercase font-semibold">Min Reading</span>
+            <strong className="font-mono text-slate-900">{minVal} g</strong>
           </div>
           <div>
-            <span className="text-slate-500 block text-[10px]">Max Reading</span>
-            <strong className="font-mono text-slate-300">{maxVal} g</strong>
+            <span className="text-slate-500 block text-[10px] uppercase font-semibold">Max Reading</span>
+            <strong className="font-mono text-slate-900">{maxVal} g</strong>
           </div>
           <div>
-            <span className="text-slate-500 block text-[10px]">Difference Spread (Δ)</span>
-            <strong className="font-mono text-cyan-300">{spread} g</strong>
+            <span className="text-slate-500 block text-[10px] uppercase font-semibold">Difference Spread (Δ)</span>
+            <strong className="font-mono text-[#003366]">{spread} g</strong>
           </div>
         </div>
       </div>

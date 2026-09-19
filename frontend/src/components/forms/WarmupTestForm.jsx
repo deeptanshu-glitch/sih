@@ -110,15 +110,15 @@ export default function WarmupTestForm({ instrument, evaluationId, operator, onS
       result={result}
       validationError={validationError}
     >
-      <div className="space-y-5">
+      <div className="space-y-4">
         {/* Test Load Setting */}
-        <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+        <div className="bg-[#F8F9FA] border border-slate-300 rounded-[2px] p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
           <div>
-            <label className="block font-semibold text-slate-200">
+            <label className="block font-bold text-[#003366]">
               Warm-up Test Load (Near Max)
             </label>
-            <p className="text-slate-500">
-              Clause 3.9.1: Instrument is switched on after being disconnected for at least 8 hours.
+            <p className="text-slate-600 text-[11px]">
+              Clause 3.9.1: Instrument switched on after being disconnected for at least 8 hours.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -127,70 +127,70 @@ export default function WarmupTestForm({ instrument, evaluationId, operator, onS
               step="any"
               value={testLoad}
               onChange={(e) => setTestLoad(parseFloat(e.target.value) || 0)}
-              className="w-32 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-right font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-32 bg-white border border-slate-300 rounded-[2px] px-3 py-1 text-right font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366]"
             />
-            <span className="text-slate-400">grams</span>
+            <span className="text-slate-700 font-semibold">grams</span>
           </div>
         </div>
 
         {/* Checkpoints Table */}
-        <div className="overflow-x-auto rounded-xl border border-slate-800">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-slate-950 text-slate-400 uppercase font-semibold text-[10px] tracking-wider border-b border-slate-800">
+        <div className="overflow-x-auto">
+          <table className="gov-table">
+            <thead>
               <tr>
-                <th className="p-3">Checkpoint Time</th>
-                <th className="p-3">Zero Indication (g)</th>
-                <th className="p-3">Load Indication (g)</th>
-                <th className="p-3 text-right">Zero Drift vs Initial</th>
-                <th className="p-3 text-center">Action</th>
+                <th className="w-36">Checkpoint Time</th>
+                <th>Zero Indication (g)</th>
+                <th>Load Indication (g)</th>
+                <th className="text-right">Zero Drift vs Initial</th>
+                <th className="text-center w-16">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 bg-slate-900/50">
+            <tbody>
               {checkpoints.map((cp, idx) => {
                 const initialZero = checkpoints[0]?.zeroIndication || 0;
                 const drift = Math.round(Math.abs(cp.zeroIndication - initialZero) * 1e4) / 1e4;
 
                 return (
-                  <tr key={idx} className="hover:bg-slate-800/40">
-                    <td className="p-3">
+                  <tr key={idx}>
+                    <td>
                       <div className="flex items-center gap-1.5 font-mono">
                         <input
                           type="number"
                           step="any"
                           value={cp.timeMinutes}
                           onChange={(e) => handleUpdateCheckpoint(idx, 'timeMinutes', e.target.value)}
-                          className="w-16 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-white text-xs"
+                          className="w-16 bg-white border border-slate-300 rounded-[2px] px-2 py-0.5 text-slate-900 text-xs"
                         />
-                        <span className="text-slate-400">min</span>
+                        <span className="text-slate-600 text-xs">min</span>
                       </div>
                     </td>
-                    <td className="p-3">
+                    <td>
                       <input
                         type="number"
                         step="any"
                         value={cp.zeroIndication}
                         onChange={(e) => handleUpdateCheckpoint(idx, 'zeroIndication', e.target.value)}
-                        className="w-28 bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-white font-mono text-xs focus:outline-none"
+                        className="w-28 bg-white border border-slate-300 rounded-[2px] px-2.5 py-1 text-slate-900 font-mono text-xs focus:outline-none focus:border-[#003366]"
                       />
                     </td>
-                    <td className="p-3">
+                    <td>
                       <input
                         type="number"
                         step="any"
                         value={cp.loadIndication}
                         onChange={(e) => handleUpdateCheckpoint(idx, 'loadIndication', e.target.value)}
-                        className="w-28 bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-white font-mono text-xs focus:outline-none"
+                        className="w-28 bg-white border border-slate-300 rounded-[2px] px-2.5 py-1 text-slate-900 font-mono text-xs focus:outline-none focus:border-[#003366]"
                       />
                     </td>
-                    <td className="p-3 text-right font-mono font-bold text-cyan-300">
+                    <td className="text-right font-mono font-bold text-[#003366]">
                       {drift} g <span className="text-[10px] text-slate-500 font-normal">(Limit: {Math.round(0.25 * e * 100) / 100}g)</span>
                     </td>
-                    <td className="p-3 text-center">
+                    <td className="text-center">
                       <button
                         type="button"
                         onClick={() => handleRemoveCheckpoint(idx)}
                         disabled={checkpoints.length <= 2}
-                        className="p-1 text-slate-500 hover:text-rose-400 disabled:opacity-20"
+                        className="p-1 text-slate-400 hover:text-red-600 disabled:opacity-20"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -205,9 +205,9 @@ export default function WarmupTestForm({ instrument, evaluationId, operator, onS
         <button
           type="button"
           onClick={handleAddCheckpoint}
-          className="inline-flex items-center gap-1.5 text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 transition-colors"
+          className="inline-flex items-center gap-1 text-xs text-slate-700 bg-white hover:bg-slate-100 px-3 py-1.5 rounded-[2px] border border-slate-300 font-semibold transition-colors"
         >
-          <Plus className="w-3.5 h-3.5 text-indigo-400" />
+          <Plus className="w-3.5 h-3.5 text-[#003366]" />
           <span>Add Time Checkpoint</span>
         </button>
       </div>
