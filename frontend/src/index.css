@@ -1,25 +1,51 @@
 @import "tailwindcss";
 
+:root {
+  --gov-primary: #0B3A82;
+  --gov-dark: #082A5E;
+  --gov-secondary: #1565C0;
+  --gov-light-blue: #EAF2FF;
+  --gov-red: #B3261E;
+  --gov-bright-red: #D32F2F;
+  --gov-bg: #F5F7FA;
+  --gov-text: #172033;
+  --gov-muted: #667085;
+  --gov-border: #D9E0EA;
+  --gov-success: #16803C;
+  --gov-warning: #B7791F;
+}
+
 body {
-  background-color: #020617;
-  color: #f8fafc;
+  background-color: #F5F7FA;
+  color: #172033;
   min-height: 100vh;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
-/* Custom modern scrollbars */
+/* Official Government Clean Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.6);
+  background: #EEF2F6;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.5);
-  border-radius: 9999px;
+  background: #B0BEC5;
+  border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.8);
+  background: #78909C;
+}
+
+/* Official Print Styles for Government Certificates & Dossiers */
+@media print {
+  body {
+    background-color: #FFFFFF !important;
+    color: #000000 !important;
+  }
+  header, aside, .no-print {
+    display: none !important;
+  }
 }

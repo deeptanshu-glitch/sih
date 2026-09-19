@@ -85,7 +85,19 @@ const evaluationSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['DRAFT', 'IN_PROGRESS', 'PASS', 'FAIL', 'INCOMPLETE'],
+      enum: [
+        'DRAFT',
+        'SUBMITTED',
+        'UNDER_EVALUATION',
+        'IN_PROGRESS',
+        'UNDER_REVIEW',
+        'APPROVED',
+        'REJECTED',
+        'CORRECTION_REQUIRED',
+        'PASS',
+        'FAIL',
+        'INCOMPLETE',
+      ],
       default: 'DRAFT',
     },
     overallVerdict: {
@@ -99,6 +111,56 @@ const evaluationSchema = new mongoose.Schema(
       trim: true,
       default: null,
     },
+    evaluatorRemarks: {
+      type: String,
+      default: '',
+    },
+    reviewerRemarks: {
+      type: String,
+      default: '',
+    },
+    reviewDecision: {
+      type: String,
+      enum: ['APPROVED', 'REJECTED', 'CORRECTION_REQUIRED', null],
+      default: null,
+    },
+    reviewedBy: {
+      type: String,
+      default: null,
+    },
+    reviewedAt: {
+      type: Date,
+      default: null,
+    },
+    correctionNotes: {
+      type: String,
+      default: '',
+    },
+    correctionResponse: {
+      type: String,
+      default: '',
+    },
+    assignedOfficer: {
+      type: String,
+      default: 'Er. R. Sharma (Senior Metrologist)',
+    },
+    applicantName: {
+      type: String,
+      default: '',
+    },
+    applicantEmail: {
+      type: String,
+      default: '',
+    },
+    auditTrail: [
+      {
+        action: String,
+        performedBy: String,
+        role: String,
+        timestamp: { type: Date, default: Date.now },
+        details: String,
+      },
+    ],
     environmentalConditions: {
       temperature: Number, // In Celsius
       relativeHumidity: Number, // Percentage
