@@ -419,9 +419,9 @@ function MainAppContent() {
   // Authority active review screen
   if (selectedReviewApp) {
     return (
-      <div className="min-h-screen bg-[#F0F4F8] flex flex-col font-sans">
-        <GovUtilityBar />
-        <GovMainHeader isMobileNavOpen={false} setIsMobileNavOpen={() => {}} onOpenReport={() => {}} />
+      <div className="min-h-screen bg-[#F9F9F9] flex flex-col font-sans">
+        <GovUtilityBar onNavigateHome={() => setSelectedReviewApp(null)} />
+        <GovMainHeader />
         <TricolorBar />
         <HorizontalNavbar
           activeTab={activeTab}
@@ -445,36 +445,36 @@ function MainAppContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F0F4F8] flex flex-col font-sans text-slate-800">
-      {/* 1. Government Utility Bar */}
-      <GovUtilityBar />
+    <div className="min-h-screen bg-[#F9F9F9] flex flex-col font-sans text-slate-800">
+      {/* 1. Government Utility Bar (Super Header) */}
+      <GovUtilityBar onNavigateHome={() => setActiveTab('dashboard')} />
 
-      {/* 2. Main Government Header */}
-      <GovMainHeader
-        isMobileNavOpen={isMobileNavOpen}
-        setIsMobileNavOpen={setIsMobileNavOpen}
-        onOpenReport={() => handleOpenReport(applications[0] || null)}
-      />
+      {/* 2. Main Branding Header (Pure White Background) */}
+      <GovMainHeader />
 
-      {/* 3. 5px Indian Tricolor Divider */}
+      {/* 3. Indian Tricolor Divider */}
       <TricolorBar />
 
-      {/* 4. Full-Width Horizontal Navbar (Phase 22 requirement) */}
+      {/* 4. Horizontal Primary Navigation Bar (#003366 NIC Blue) */}
       <HorizontalNavbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
+        onSelectTest={(testId) => {
+          setActiveTestId(testId);
+          setIsSummaryActive(false);
+        }}
         isMobileNavOpen={isMobileNavOpen}
         setIsMobileNavOpen={setIsMobileNavOpen}
       />
 
       {/* 5. Breadcrumb bar */}
-      <div className="bg-slate-100/80 border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-1.5 text-xs text-slate-500">
+      <div className="bg-slate-100/90 border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-1.5 text-xs text-slate-600">
         <div className="max-w-7xl mx-auto flex items-center gap-1.5 font-medium">
-          <span className="text-[#003366] font-semibold">Home</span>
+          <span className="text-[#004B87] font-bold">Home</span>
           <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
           <span className="capitalize text-slate-700">{currentRole.replace('_', ' ')}</span>
           <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-          <span className="text-slate-900 font-bold uppercase tracking-wide">{activeTab.replace('_', ' ')}</span>
+          <span className="text-[#004B87] font-bold uppercase tracking-wide">{activeTab.replace('_', ' ')}</span>
         </div>
       </div>
 

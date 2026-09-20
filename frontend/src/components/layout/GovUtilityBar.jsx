@@ -1,111 +1,82 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { Home, PhoneCall, Info, HelpCircle, Map } from 'lucide-react';
 
-export default function GovUtilityBar() {
-  const [fontSize, setFontSize] = useState('normal'); // 'small', 'normal', 'large'
-  const [highContrast, setHighContrast] = useState(false);
-  const [language, setLanguage] = useState('en'); // 'en', 'hi'
-
-  const handleFontSize = (size) => {
-    setFontSize(size);
-    if (size === 'small') {
-      document.documentElement.style.fontSize = '14px';
-    } else if (size === 'large') {
-      document.documentElement.style.fontSize = '18px';
-    } else {
-      document.documentElement.style.fontSize = '16px';
-    }
-  };
-
-  const handleContrast = () => {
-    const next = !highContrast;
-    setHighContrast(next);
-    if (next) {
-      document.documentElement.classList.add('high-contrast');
-    } else {
-      document.documentElement.classList.remove('high-contrast');
-    }
-  };
-
+export default function GovUtilityBar({ onNavigateHome }) {
   return (
-    <div className="bg-[#051E3C] text-slate-200 px-4 sm:px-8 py-1 text-xs border-b border-blue-950/60 flex flex-wrap justify-between items-center gap-2 select-none">
-      <div className="flex items-center gap-2 text-[11px] sm:text-xs">
-        <span className="font-bold text-white tracking-wider">भारत सरकार</span>
-        <span className="text-slate-400">|</span>
-        <span className="font-semibold text-slate-200">GOVERNMENT OF INDIA</span>
-        <span className="hidden md:inline text-slate-400">•</span>
-        <span className="hidden md:inline text-slate-300">Ministry of Consumer Affairs & Legal Metrology</span>
-      </div>
-
-      <div className="flex items-center gap-3 text-[11px]">
-        {/* Skip to main content */}
-        <a
-          href="#main-content"
-          className="hidden sm:inline text-slate-300 hover:text-white underline underline-offset-2"
-        >
-          Skip to main content
-        </a>
-        <span className="hidden sm:inline text-slate-500">|</span>
-
-        {/* Font Size controls */}
-        <div className="flex items-center gap-1 bg-slate-900/60 px-2 py-0.5 rounded border border-slate-700">
-          <button
-            onClick={() => handleFontSize('small')}
-            className={`px-1 font-bold ${fontSize === 'small' ? 'text-amber-400' : 'text-slate-300 hover:text-white'}`}
-            title="Decrease font size"
-          >
-            A-
-          </button>
-          <span className="text-slate-500">|</span>
-          <button
-            onClick={() => handleFontSize('normal')}
-            className={`px-1 font-bold ${fontSize === 'normal' ? 'text-amber-400' : 'text-slate-300 hover:text-white'}`}
-            title="Default font size"
-          >
-            A
-          </button>
-          <span className="text-slate-500">|</span>
-          <button
-            onClick={() => handleFontSize('large')}
-            className={`px-1 font-bold ${fontSize === 'large' ? 'text-amber-400' : 'text-slate-300 hover:text-white'}`}
-            title="Increase font size"
-          >
-            A+
-          </button>
+    <div className="bg-[#1A1A1A] text-white px-4 sm:px-8 py-1.5 text-xs select-none border-b border-black">
+      <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
+        {/* Left Side: National & Department Identity */}
+        <div className="flex items-center gap-2 text-[11px] sm:text-xs">
+          <span className="font-bold tracking-wide text-white">भारत सरकार</span>
+          <span className="text-gray-400">|</span>
+          <span className="font-medium text-gray-100">Government of India</span>
+          <span className="text-gray-500 hidden md:inline">•</span>
+          <span className="font-bold text-gray-100 hidden md:inline">उपभोक्ता मामले विभाग</span>
+          <span className="text-gray-400 hidden md:inline">|</span>
+          <span className="text-gray-200 hidden md:inline">Department of Consumer Affairs</span>
         </div>
 
-        {/* High Contrast Toggle */}
-        <button
-          onClick={handleContrast}
-          className={`px-2 py-0.5 rounded border text-[11px] font-medium transition-all cursor-pointer ${
-            highContrast
-              ? 'bg-amber-400 text-slate-950 font-bold border-amber-300'
-              : 'bg-slate-800 text-slate-200 border-slate-700 hover:text-white'
-          }`}
-          title="Toggle High Contrast"
-        >
-          {highContrast ? 'Normal' : 'High Contrast'}
-        </button>
-
-        <span className="text-slate-500">|</span>
-
-        {/* Language selector */}
-        <div className="flex items-center gap-1 text-[11px] font-semibold">
+        {/* Right Side: Inline links with small white icons */}
+        <div className="flex items-center gap-3.5 text-[11px] text-gray-200">
           <button
-            onClick={() => setLanguage('en')}
-            className={`px-1.5 py-0.5 rounded cursor-pointer ${
-              language === 'en' ? 'bg-[#003366] text-white border border-blue-400' : 'text-slate-300 hover:text-white'
-            }`}
+            onClick={onNavigateHome}
+            className="flex items-center gap-1.5 text-white hover:text-amber-300 transition-colors cursor-pointer"
           >
-            English
+            <Home className="w-3.5 h-3.5 text-white" />
+            <span>Home</span>
           </button>
-          <button
-            onClick={() => setLanguage('hi')}
-            className={`px-1.5 py-0.5 rounded cursor-pointer ${
-              language === 'hi' ? 'bg-[#003366] text-white border border-blue-400' : 'text-slate-300 hover:text-white'
-            }`}
+          <span className="text-gray-600">|</span>
+
+          <a
+            href="#contact"
+            onClick={(e) => {
+              e.preventDefault();
+              alert("National Legal Metrology Portal\nDirectorate of Legal Metrology, Krishi Bhawan, New Delhi - 110001\nEmail: contact-metrology@gov.in\nToll Free: 1800-11-4000");
+            }}
+            className="flex items-center gap-1.5 text-white hover:text-amber-300 transition-colors cursor-pointer"
           >
-            हिन्दी
-          </button>
+            <PhoneCall className="w-3.5 h-3.5 text-white" />
+            <span>Contact Us</span>
+          </a>
+          <span className="text-gray-600">|</span>
+
+          <a
+            href="#about"
+            onClick={(e) => {
+              e.preventDefault();
+              alert("About NAWI Model Approval System\nStatutory regulatory authority under Section 19 of Legal Metrology Act, 2009 for pattern approval and testing of Non-Automatic Weighing Instruments in accordance with OIML R76-1:2006.");
+            }}
+            className="flex items-center gap-1.5 text-white hover:text-amber-300 transition-colors cursor-pointer"
+          >
+            <Info className="w-3.5 h-3.5 text-white" />
+            <span>About Us</span>
+          </a>
+          <span className="text-gray-600">|</span>
+
+          <a
+            href="#faqs"
+            onClick={(e) => {
+              e.preventDefault();
+              alert("FAQs & Guidelines\n1. OIML R76 accuracy class limits (I, II, III, IIII)\n2. Permissible MPE calculations (Clause 3.5.1)\n3. Testing routines: Accuracy, Repeatability, Eccentricity, Discrimination, Warm-up\n4. Section 19 model approval certification procedures");
+            }}
+            className="flex items-center gap-1.5 text-white hover:text-amber-300 transition-colors cursor-pointer"
+          >
+            <HelpCircle className="w-3.5 h-3.5 text-white" />
+            <span>FAQs/Help</span>
+          </a>
+          <span className="text-gray-600">|</span>
+
+          <a
+            href="#sitemap"
+            onClick={(e) => {
+              e.preventDefault();
+              alert("Portal Site Map\n- Dashboard Overview\n- Instrument Registry\n- Model Approval Applications\n- Verification Test Bench\n- Statutory Reviews\n- Audit Trail\n- Official Certificate Repository");
+            }}
+            className="flex items-center gap-1.5 text-white hover:text-amber-300 transition-colors cursor-pointer"
+          >
+            <Map className="w-3.5 h-3.5 text-white" />
+            <span>Site Map</span>
+          </a>
         </div>
       </div>
     </div>

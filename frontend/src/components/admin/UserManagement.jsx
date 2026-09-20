@@ -162,62 +162,116 @@ export default function UserManagement() {
         </div>
       </div>
 
-      {/* Filter Bar */}
-      <div className="flex flex-wrap items-center gap-3 bg-white p-3 rounded-lg border border-slate-200 shadow-xs text-xs">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Search by name, email, organization..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 rounded-md border border-slate-300 focus:outline-none focus:border-[#003366] text-xs bg-slate-50/50"
-          />
+      {/* Table Controls (Show entries + Search) & Filter Bar */}
+      <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-xs">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-3 text-xs text-slate-700 select-none">
+          {/* Top Left: Show [ 10 ˅ ] entries */}
+          <div className="flex items-center gap-2">
+            <span className="font-medium text-slate-600">Show</span>
+            <select
+              value={10}
+              onChange={() => {}}
+              className="bg-white border border-slate-300 rounded px-2.5 py-1 text-xs font-semibold text-slate-800 shadow-xs focus:outline-none focus:border-[#003366] cursor-pointer"
+            >
+              <option value={10}>10</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+            </select>
+            <span className="font-medium text-slate-600">entries</span>
+            <span className="text-[11px] text-slate-500 ml-2 hidden md:inline">
+              (Total {totalCount} records)
+            </span>
+          </div>
+
+          {/* Top Right: Search: [ input box ] */}
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-slate-700">Search:</span>
+            <div className="relative">
+              <input
+                type="text"
+                placeholder="Search user, email, role..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="bg-white border border-slate-300 rounded px-3 py-1.5 text-xs text-slate-800 shadow-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366] w-48 sm:w-64"
+              />
+              {search && (
+                <button
+                  onClick={() => setSearch('')}
+                  className="absolute right-2 top-1.5 text-slate-400 hover:text-slate-600 text-xs font-bold"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="font-semibold text-slate-600">Role:</span>
-          <select
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-md border border-slate-300 focus:outline-none focus:border-[#003366] text-xs bg-white"
-          >
-            <option value="all">All Roles</option>
-            <option value="admin">Admin</option>
-            <option value="manufacturer">Manufacturer</option>
-            <option value="inspector">Inspector</option>
-            <option value="approving_authority">Approving Authority</option>
-          </select>
-        </div>
+        {/* Secondary Filter Bar */}
+        <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-slate-600">Filter Role:</span>
+            <select
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+              className="px-2.5 py-1.5 rounded border border-slate-300 focus:outline-none focus:border-[#003366] text-xs bg-slate-50 font-medium"
+            >
+              <option value="all">All Roles</option>
+              <option value="admin">Admin</option>
+              <option value="manufacturer">Manufacturer</option>
+              <option value="inspector">Inspector</option>
+              <option value="approving_authority">Approving Authority</option>
+            </select>
+          </div>
 
-        <div className="flex items-center gap-2">
-          <span className="font-semibold text-slate-600">Status:</span>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-md border border-slate-300 focus:outline-none focus:border-[#003366] text-xs bg-white"
-          >
-            <option value="all">All Status</option>
-            <option value="active">Active</option>
-            <option value="false">Deactivated</option>
-          </select>
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-slate-600">Status:</span>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-2.5 py-1.5 rounded border border-slate-300 focus:outline-none focus:border-[#003366] text-xs bg-slate-50 font-medium"
+            >
+              <option value="all">All Status</option>
+              <option value="active">Active Only</option>
+              <option value="false">Deactivated</option>
+            </select>
+          </div>
         </div>
       </div>
 
       {/* Users Data Table */}
-      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs">
+      <div className="overflow-hidden rounded-lg border border-slate-300 bg-white shadow-xs">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-700">
+          <table className="w-full text-left text-xs text-slate-700 border-collapse">
             <thead className="bg-[#003366] text-white uppercase text-[11px] tracking-wider font-bold">
               <tr>
-                <th className="px-4 py-3">Officer / User</th>
-                <th className="px-4 py-3">Role & Access</th>
-                <th className="px-4 py-3">Organization & Designation</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-4 py-3 border border-[#002244] whitespace-nowrap">
+                  <div className="flex items-center justify-between gap-1">
+                    <span>Officer / User Name</span>
+                    <span className="text-blue-200 text-xs font-mono">↕</span>
+                  </div>
+                </th>
+                <th className="px-4 py-3 border border-[#002244] whitespace-nowrap">
+                  <div className="flex items-center justify-between gap-1">
+                    <span>Assigned Role</span>
+                    <span className="text-blue-200 text-xs font-mono">↕</span>
+                  </div>
+                </th>
+                <th className="px-4 py-3 border border-[#002244] whitespace-nowrap">
+                  <div className="flex items-center justify-between gap-1">
+                    <span>Organization & Designation</span>
+                    <span className="text-blue-200 text-xs font-mono">↕</span>
+                  </div>
+                </th>
+                <th className="px-4 py-3 border border-[#002244] whitespace-nowrap">
+                  <div className="flex items-center justify-between gap-1">
+                    <span>System Status</span>
+                    <span className="text-blue-200 text-xs font-mono">↕</span>
+                  </div>
+                </th>
+                <th className="px-4 py-3 border border-[#002244] text-right whitespace-nowrap">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-200">
               {loading ? (
                 <tr>
                   <td colSpan="5" className="text-center py-8 text-slate-500">

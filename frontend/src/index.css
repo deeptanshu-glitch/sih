@@ -1,23 +1,18 @@
 @import "tailwindcss";
 
 :root {
-  --gov-primary: #0B3A82;
-  --gov-dark: #082A5E;
-  --gov-secondary: #1565C0;
-  --gov-light-blue: #EAF2FF;
-  --gov-red: #B3261E;
-  --gov-bright-red: #D32F2F;
-  --gov-bg: #F5F7FA;
-  --gov-text: #172033;
-  --gov-muted: #667085;
-  --gov-border: #D9E0EA;
-  --gov-success: #16803C;
-  --gov-warning: #B7791F;
+  --gov-primary: #004B87;
+  --gov-nic-blue: #003366;
+  --gov-bg: #F9F9F9;
+  --gov-text: #1A202C;
+  --gov-border: #E2E8F0;
+  --gov-saffron: #FF9933;
+  --gov-green: #138808;
 }
 
 body {
-  background-color: #F5F7FA;
-  color: #172033;
+  background-color: #F9F9F9;
+  color: #1A202C;
   min-height: 100vh;
   font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -29,14 +24,59 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #EEF2F6;
+  background: #F1F5F9;
 }
 ::-webkit-scrollbar-thumb {
-  background: #B0BEC5;
+  background: #94A3B8;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #78909C;
+  background: #64748B;
+}
+
+/* NIC Government Data Table Global Standards */
+.nic-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem; /* 13px */
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+}
+
+.nic-table thead th {
+  background-color: #003366;
+  color: #FFFFFF;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.025em;
+  padding: 0.75rem 1rem;
+  border: 1px solid #002244;
+  vertical-align: middle;
+}
+
+.nic-table tbody tr {
+  border-bottom: 1px solid #E2E8F0;
+  transition: background-color 0.15s ease;
+}
+
+.nic-table tbody tr:nth-child(even) {
+  background-color: #F9FAFB;
+}
+
+.nic-table tbody tr:nth-child(odd) {
+  background-color: #FFFFFF;
+}
+
+.nic-table tbody tr:hover {
+  background-color: #F0F7FF;
+}
+
+.nic-table tbody td {
+  padding: 0.65rem 1rem;
+  vertical-align: middle;
+  border-right: 1px solid #F1F5F9;
+  color: #334155;
 }
 
 /* Official Print Styles for Government Certificates & Dossiers */
@@ -45,7 +85,7 @@ body {
     background-color: #FFFFFF !important;
     color: #000000 !important;
   }
-  header, aside, .no-print {
+  header, nav, aside, .no-print {
     display: none !important;
   }
 }

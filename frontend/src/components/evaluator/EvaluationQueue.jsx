@@ -48,32 +48,79 @@ export default function EvaluationQueue({
 
   return (
     <div className="space-y-4">
-      {/* Search and Filters */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#D9E0EA] bg-white p-3 shadow-xs">
-        <div className="relative flex-1 min-w-[240px]">
-          <Search className="absolute left-3 top-2.5 w-4 h-4 text-[#667085]" />
-          <input
-            type="text"
-            placeholder="Search worklist by Model, Manufacturer, or Application ID..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] pl-9 pr-3 py-1.5 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
-          />
+      {/* Header Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
+        <div>
+          <h2 className="text-base font-bold text-[#003366] flex items-center gap-2">
+            <ClipboardList className="w-5 h-5 text-[#003366]" />
+            List Of Assigned NAWI Tests &amp; Evaluation Queue
+          </h2>
+          <p className="text-xs text-slate-500">
+            Assigned Non-Automatic Weighing Instruments awaiting OIML R-76 verification testing and validation ({applications.length} Total)
+          </p>
+        </div>
+      </div>
+
+      {/* Table Controls (Show entries + Search) & Filter Bar */}
+      <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-xs">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-3 text-xs text-slate-700 select-none">
+          {/* Top Left: Show [ 10 ˅ ] entries */}
+          <div className="flex items-center gap-2">
+            <span className="font-medium text-slate-600">Show</span>
+            <select
+              value={10}
+              onChange={() => {}}
+              className="bg-white border border-slate-300 rounded px-2.5 py-1 text-xs font-semibold text-slate-800 shadow-xs focus:outline-none focus:border-[#003366] cursor-pointer"
+            >
+              <option value={10}>10</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+            </select>
+            <span className="font-medium text-slate-600">entries</span>
+            <span className="text-[11px] text-slate-500 ml-2 hidden md:inline">
+              (Total {filtered.length} assigned models)
+            </span>
+          </div>
+
+          {/* Top Right: Search: [ input box ] */}
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-slate-700">Search:</span>
+            <div className="relative">
+              <input
+                type="text"
+                placeholder="Search worklist by Model, Mfr, App ID..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="bg-white border border-slate-300 rounded px-3 py-1.5 text-xs text-slate-800 shadow-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366] w-48 sm:w-64"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2 top-1.5 text-slate-400 hover:text-slate-600 text-xs font-bold"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Filter className="w-3.5 h-3.5 text-[#0B3A82]" />
-          <select
-            value={selectedFilter}
-            onChange={(e) => setSelectedFilter(e.target.value)}
-            className="rounded border border-[#D9E0EA] bg-[#F5F7FA] px-2.5 py-1.5 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden font-medium"
-          >
-            <option value="ALL">All Assigned ({applications.length})</option>
-            <option value="PENDING">Pending Start</option>
-            <option value="IN_PROGRESS">In Progress / Active</option>
-            <option value="COMPLETED">Completed / Submitted</option>
-            <option value="CORRECTIONS">Correction Required</option>
-          </select>
+        {/* Secondary Filter Bar */}
+        <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-slate-600">Filter Queue:</span>
+            <select
+              value={selectedFilter}
+              onChange={(e) => setSelectedFilter(e.target.value)}
+              className="px-2.5 py-1.5 rounded border border-slate-300 focus:outline-none focus:border-[#003366] text-xs bg-slate-50 font-medium"
+            >
+              <option value="ALL">All Assigned ({applications.length})</option>
+              <option value="PENDING">Pending Start</option>
+              <option value="IN_PROGRESS">In Progress / Active</option>
+              <option value="COMPLETED">Completed / Submitted</option>
+              <option value="CORRECTIONS">Correction Required</option>
+            </select>
+          </div>
         </div>
       </div>
 

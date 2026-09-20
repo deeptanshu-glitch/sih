@@ -165,7 +165,7 @@ export default function ApplicantDashboard({
       {/* Applications Table & Workflow Tracker */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Left: Applications Roster */}
-        <div className="lg:col-span-2 rounded-lg border border-slate-200 bg-white shadow-xs overflow-hidden">
+        <div className="lg:col-span-2 rounded-lg border border-slate-300 bg-white shadow-xs overflow-hidden">
           <div className="p-4 border-b border-slate-200 flex items-center justify-between">
             <h3 className="text-sm font-bold text-[#003366] flex items-center gap-2">
               <FolderKanban className="w-4 h-4 text-[#003366]" />
@@ -174,18 +174,65 @@ export default function ApplicantDashboard({
             <span className="text-xs text-slate-500">Live Database Records ({applications.length})</span>
           </div>
 
+          {/* Table Controls (Show entries + Search) */}
+          <div className="p-3 bg-slate-50 border-b border-slate-200">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 text-xs text-slate-700 select-none">
+              <div className="flex items-center gap-1.5">
+                <span className="font-medium text-slate-600">Show</span>
+                <select
+                  value={10}
+                  onChange={() => {}}
+                  className="bg-white border border-slate-300 rounded px-2 py-0.5 text-xs font-semibold text-slate-800 shadow-xs focus:outline-none focus:border-[#003366] cursor-pointer"
+                >
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                </select>
+                <span className="font-medium text-slate-600">entries</span>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <span className="font-semibold text-slate-700">Search:</span>
+                <input
+                  type="text"
+                  placeholder="Filter applications..."
+                  className="bg-white border border-slate-300 rounded px-2.5 py-1 text-xs text-slate-800 shadow-xs focus:outline-none focus:border-[#003366] w-40 sm:w-48"
+                />
+              </div>
+            </div>
+          </div>
+
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-700">
+            <table className="w-full text-left text-xs text-slate-700 border-collapse">
               <thead className="bg-[#003366] text-white uppercase text-[11px] tracking-wider font-bold">
                 <tr>
-                  <th className="px-4 py-3">Application #</th>
-                  <th className="px-4 py-3">Instrument Model</th>
-                  <th className="px-4 py-3">Capacity / Class</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-4 py-3 border border-[#002244] whitespace-nowrap">
+                    <div className="flex items-center justify-between gap-1">
+                      <span>Application #</span>
+                      <span className="text-blue-200 text-xs font-mono">↕</span>
+                    </div>
+                  </th>
+                  <th className="px-4 py-3 border border-[#002244] whitespace-nowrap">
+                    <div className="flex items-center justify-between gap-1">
+                      <span>Instrument Model</span>
+                      <span className="text-blue-200 text-xs font-mono">↕</span>
+                    </div>
+                  </th>
+                  <th className="px-4 py-3 border border-[#002244] whitespace-nowrap">
+                    <div className="flex items-center justify-between gap-1">
+                      <span>Capacity / Class</span>
+                      <span className="text-blue-200 text-xs font-mono">↕</span>
+                    </div>
+                  </th>
+                  <th className="px-4 py-3 border border-[#002244] whitespace-nowrap">
+                    <div className="flex items-center justify-between gap-1">
+                      <span>Status</span>
+                      <span className="text-blue-200 text-xs font-mono">↕</span>
+                    </div>
+                  </th>
+                  <th className="px-4 py-3 border border-[#002244] text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-200">
                 {applications.length === 0 ? (
                   <tr>
                     <td colSpan="5" className="text-center py-8 text-slate-500">

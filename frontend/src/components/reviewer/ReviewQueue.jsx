@@ -47,52 +47,129 @@ export default function ReviewQueue({
 
   return (
     <div className="space-y-4">
-      {/* Search and Filters */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#D9E0EA] bg-white p-3 shadow-xs">
-        <div className="relative flex-1 min-w-[240px]">
-          <Search className="absolute left-3 top-2.5 w-4 h-4 text-[#667085]" />
-          <input
-            type="text"
-            placeholder="Search reviews by Model, Manufacturer, or Application ID..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] pl-9 pr-3 py-1.5 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
-          />
+      {/* Header Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
+        <div>
+          <h2 className="text-base font-bold text-[#003366] flex items-center gap-2">
+            <Stamp className="w-5 h-5 text-[#003366]" />
+            Statutory Model Approval Review &amp; Decision Queue
+          </h2>
+          <p className="text-xs text-slate-500">
+            Final statutory verification and approval under Section 19 of Legal Metrology Act, 2009 ({applications.length} Total)
+          </p>
+        </div>
+      </div>
+
+      {/* Table Controls (Show entries + Search) & Filter Bar */}
+      <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-xs">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-3 text-xs text-slate-700 select-none">
+          {/* Top Left: Show [ 10 ˅ ] entries */}
+          <div className="flex items-center gap-2">
+            <span className="font-medium text-slate-600">Show</span>
+            <select
+              value={10}
+              onChange={() => {}}
+              className="bg-white border border-slate-300 rounded px-2.5 py-1 text-xs font-semibold text-slate-800 shadow-xs focus:outline-none focus:border-[#003366] cursor-pointer"
+            >
+              <option value={10}>10</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+            </select>
+            <span className="font-medium text-slate-600">entries</span>
+            <span className="text-[11px] text-slate-500 ml-2 hidden md:inline">
+              (Total {filtered.length} applications in view)
+            </span>
+          </div>
+
+          {/* Top Right: Search: [ input box ] */}
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-slate-700">Search:</span>
+            <div className="relative">
+              <input
+                type="text"
+                placeholder="Search Model, Mfr, App ID..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="bg-white border border-slate-300 rounded px-3 py-1.5 text-xs text-slate-800 shadow-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366] w-48 sm:w-64"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2 top-1.5 text-slate-400 hover:text-slate-600 text-xs font-bold"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Filter className="w-3.5 h-3.5 text-[#0B3A82]" />
-          <select
-            value={selectedFilter}
-            onChange={(e) => setSelectedFilter(e.target.value)}
-            className="rounded border border-[#D9E0EA] bg-[#F5F7FA] px-2.5 py-1.5 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden font-medium"
-          >
-            <option value="ALL">All Applications ({applications.length})</option>
-            <option value="PENDING_REVIEW">Pending Review</option>
-            <option value="REVIEWED">Reviewed</option>
-            <option value="APPROVED">Approved</option>
-            <option value="REJECTED">Rejected</option>
-            <option value="CORRECTIONS">Correction Required</option>
-          </select>
+        {/* Secondary Workflow Status Filter */}
+        <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-slate-600">Workflow Status:</span>
+            <select
+              value={selectedFilter}
+              onChange={(e) => setSelectedFilter(e.target.value)}
+              className="px-2.5 py-1.5 rounded border border-slate-300 focus:outline-none focus:border-[#003366] text-xs bg-slate-50 font-medium"
+            >
+              <option value="ALL">All Applications ({applications.length})</option>
+              <option value="PENDING_REVIEW">Pending Review</option>
+              <option value="REVIEWED">Reviewed</option>
+              <option value="APPROVED">Approved</option>
+              <option value="REJECTED">Rejected</option>
+              <option value="CORRECTIONS">Correction Required</option>
+            </select>
+          </div>
         </div>
       </div>
 
       {/* Applications Table */}
-      <div className="rounded-md border border-[#D9E0EA] bg-white overflow-hidden shadow-xs">
+      <div className="rounded-lg border border-slate-300 bg-white overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-[#172033]">
-            <thead className="border-b border-[#D9E0EA] bg-[#082A5E] text-white text-[11px] uppercase tracking-wider font-bold">
+          <table className="w-full text-left text-xs text-slate-800 border-collapse">
+            <thead className="bg-[#003366] text-white text-[11px] uppercase tracking-wider font-bold">
               <tr>
-                <th className="px-4 py-3">Application ID</th>
-                <th className="px-4 py-3">Manufacturer</th>
-                <th className="px-4 py-3">Instrument Model</th>
-                <th className="px-4 py-3">Accuracy Class</th>
-                <th className="px-4 py-3">Workflow Status</th>
-                <th className="px-4 py-3">Compliance</th>
-                <th className="px-4 py-3 text-right">Review Action</th>
+                <th className="px-4 py-3 border border-[#002244] whitespace-nowrap">
+                  <div className="flex items-center justify-between gap-1">
+                    <span>Application ID</span>
+                    <span className="text-blue-200 text-xs font-mono">↕</span>
+                  </div>
+                </th>
+                <th className="px-4 py-3 border border-[#002244] whitespace-nowrap">
+                  <div className="flex items-center justify-between gap-1">
+                    <span>Manufacturer &amp; License</span>
+                    <span className="text-blue-200 text-xs font-mono">↕</span>
+                  </div>
+                </th>
+                <th className="px-4 py-3 border border-[#002244] whitespace-nowrap">
+                  <div className="flex items-center justify-between gap-1">
+                    <span>Instrument Model</span>
+                    <span className="text-blue-200 text-xs font-mono">↕</span>
+                  </div>
+                </th>
+                <th className="px-4 py-3 border border-[#002244] whitespace-nowrap">
+                  <div className="flex items-center justify-between gap-1">
+                    <span>Accuracy Class</span>
+                    <span className="text-blue-200 text-xs font-mono">↕</span>
+                  </div>
+                </th>
+                <th className="px-4 py-3 border border-[#002244] whitespace-nowrap">
+                  <div className="flex items-center justify-between gap-1">
+                    <span>Workflow Status</span>
+                    <span className="text-blue-200 text-xs font-mono">↕</span>
+                  </div>
+                </th>
+                <th className="px-4 py-3 border border-[#002244] whitespace-nowrap">
+                  <div className="flex items-center justify-between gap-1">
+                    <span>Compliance</span>
+                    <span className="text-blue-200 text-xs font-mono">↕</span>
+                  </div>
+                </th>
+                <th className="px-4 py-3 border border-[#002244] text-right whitespace-nowrap">Review Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#D9E0EA] font-normal">
+            <tbody className="divide-y divide-slate-200 font-normal">
               {filtered.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-8 text-center text-[#667085]">
