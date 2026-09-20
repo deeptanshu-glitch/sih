@@ -1,0 +1,581 @@
+import React, { useState } from 'react';
+import { 
+  X, 
+  Building2, 
+  Scale, 
+  Save, 
+  Send, 
+  Info, 
+  CheckCircle2,
+  AlertCircle,
+  ArrowRight,
+  ArrowLeft,
+  FileCheck
+} from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+
+export default function CreateApplicationModal({ isOpen, onClose, onSaveDraft, onSubmitApplication }) {
+  const { currentUser } = useAuth();
+  const [currentStep, setCurrentStep] = useState(1);
+
+  const [formData, setFormData] = useState({
+    // Step 1: Manufacturer
+    manufacturerName: currentUser.organization || 'Essae-Teraoka Pvt Ltd',
+    licenseNumber: currentUser.licenseNumber || 'IND/LM/2026/MFG-001',
+    applicantEmail: currentUser.email || 'rajesh.sharma@essae.example.com',
+    contactPerson: currentUser.name || 'Rajesh Sharma',
+    phone: '+91 80 2521 5400',
+    addressStreet: 'Plot 41, KIADB Industrial Area',
+    addressCity: 'Bengaluru',
+    addressState: 'Karnataka',
+    addressPostalCode: '560066',
+    addressCountry: 'India',
+
+    // Step 2: Instrument Information
+    modelName: '',
+    modelNumber: 'DS-215-PRO',
+    instrumentType: 'Electronic Non-Automatic Weighing Scale',
+    indicationType: 'Digital Electronic Display (7-Segment LED / Backlit LCD)',
+    powerSource: '230V AC Mains (50 Hz) / 6V Rechargeable Battery',
+    installationType: 'Self-contained Counter / Tabletop Platform',
+    isPortable: 'Yes',
+    hasTare: 'Yes (Subtractive Tare up to 100% Max)',
+    hasZeroSetting: 'Yes (Initial Zero + Semi-Automatic Zero Tracking)',
+    evaluationType: 'pattern_approval',
+
+    // Step 3: Capacity & Accuracy
+    accuracyClass: 'III',
+    maxCapacity: '15000',
+    minCapacity: '100',
+    verificationScaleInterval: '5',
+    scaleInterval: '5',
+    multiIntervalSupported: 'No (Single-Interval Standard Range)',
+    temperatureRange: '-10°C to +40°C',
+    notes: 'Commercial bench/counter weighing instrument with digital price computing facility.',
+  });
+
+  const [validationError, setValidationError] = useState('');
+
+  if (!isOpen) return null;
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    setValidationError('');
+  };
+
+  const validateStep = (step) => {
+    if (step === 1) {
+      if (!formData.manufacturerName.trim()) {
+        setValidationError('Manufacturer Name is required.');
+        return false;
+      }
+      if (!formData.licenseNumber.trim()) {
+        setValidationError('Metrology License Number is required.');
+        return false;
+      }
+    }
+    if (step === 2) {
+      if (!formData.modelName.trim()) {
+        setValidationError('Instrument Model Name / Designation is required.');
+        return false;
+      }
+    }
+    if (step === 3) {
+      const max = parseFloat(formData.maxCapacity);
+      const min = parseFloat(formData.minCapacity);
+      const e = parseFloat(formData.verificationScaleInterval);
+      const d = parseFloat(formData.scaleInterval);
+
+      if (isNaN(max) || max <= 0) {
+        setValidationError('Maximum Capacity (Max) must be a positive number.');
+        return false;
+      }
+      if (isNaN(min) || min < 0) {
+        setValidationError('Minimum Capacity (Min) must be zero or positive.');
+        return false;
+      }
+      if (max <= min) {
+        setValidationError('Maximum Capacity (Max) must be strictly greater than Minimum Capacity (Min).');
+        return false;
+      }
+      if (isNaN(e) || e <= 0) {
+        setValidationError('Verification scale interval (e) must be greater than 0.');
+        return false;
+      }
+      if (isNaN(d) || d <= 0) {
+        setValidationError('Scale interval (d) must be greater than 0.');
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const handleNext = () => {
+    if (!validateStep(currentStep)) return;
+    setCurrentStep((prev) => prev + 1);
+  };
+
+  const handleBack = () => {
+    setValidationError('');
+    setCurrentStep((prev) => prev - 1);
+  };
+
+  const handleSaveDraft = () => {
+    if (!formData.modelName.trim()) {
+      setValidationError('Please enter an Instrument Model Name to save a draft.');
+      return;
+    }
+    onSaveDraft(formData);
+    onClose();
+  };
+
+  const handleSubmit = () => {
+    if (!validateStep(3)) return;
+    onSubmitApplication(formData);
+    onClose();
+  };
+
+  const steps = [
+    { num: 1, title: 'Manufacturer Details' },
+    { num: 2, title: 'Instrument Info' },
+    { num: 3, title: 'Capacity & Accuracy' },
+    { num: 4, title: 'Configuration Review' },
+    { num: 5, title: 'Statutory Declaration' },
+  ];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs overflow-y-auto">
+      <div className="relative w-full max-w-3xl rounded-md border border-[#D9E0EA] bg-white shadow-2xl">
+        {/* Government Modal Header */}
+        <div className="bg-[#0B3A82] text-white px-6 py-4 rounded-t-md flex items-center justify-between border-b border-[#082A5E]">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded bg-white/10 text-white border border-white/20">
+              <Scale className="w-5 h-5 text-amber-300" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold tracking-tight">
+                NAWI Model Approval Application Form
+              </h3>
+              <p className="text-xs text-blue-100">
+                Under Section 19 of Legal Metrology Act, 2009 & OIML R 76-1:2006
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="rounded p-1.5 text-blue-200 hover:bg-white/10 hover:text-white transition-all"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* 5-Step Stepper Bar */}
+        <div className="border-b border-[#D9E0EA] bg-[#F5F7FA] px-6 py-2.5">
+          <div className="flex items-center justify-between">
+            {steps.map((s) => (
+              <div key={s.num} className="flex items-center gap-2">
+                <span
+                  className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
+                    currentStep === s.num
+                      ? 'bg-[#0B3A82] text-white'
+                      : currentStep > s.num
+                      ? 'bg-[#EAFBF0] text-[#16803C] border border-[#A3E9B9]'
+                      : 'bg-white text-[#667085] border border-[#D9E0EA]'
+                  }`}
+                >
+                  {currentStep > s.num ? '✓' : s.num}
+                </span>
+                <span className={`text-xs font-semibold hidden sm:inline ${
+                  currentStep === s.num ? 'text-[#0B3A82]' : 'text-[#667085]'
+                }`}>
+                  {s.title}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {validationError && (
+          <div className="mx-6 mt-4 p-3 rounded bg-[#FDEDEC] border border-[#FADBD8] text-[#B3261E] text-xs flex items-center gap-2 font-semibold">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{validationError}</span>
+          </div>
+        )}
+
+        {/* Form Body */}
+        <div className="p-6 max-h-[60vh] overflow-y-auto">
+          {/* STEP 1: Manufacturer Details */}
+          {currentStep === 1 && (
+            <div className="space-y-4">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#0B3A82] border-b border-[#D9E0EA] pb-1">
+                Step 1: Manufacturer & Statutory License Information
+              </h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[#172033] mb-1">
+                    Manufacturer Entity Name *
+                  </label>
+                  <input
+                    type="text"
+                    name="manufacturerName"
+                    value={formData.manufacturerName}
+                    onChange={handleChange}
+                    className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] px-3 py-2 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#172033] mb-1">
+                    Metrology License Number (Issued by LMD) *
+                  </label>
+                  <input
+                    type="text"
+                    name="licenseNumber"
+                    value={formData.licenseNumber}
+                    onChange={handleChange}
+                    className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] px-3 py-2 text-xs font-mono text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#172033] mb-1">
+                    Authorized Contact Person
+                  </label>
+                  <input
+                    type="text"
+                    name="contactPerson"
+                    value={formData.contactPerson}
+                    onChange={handleChange}
+                    className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] px-3 py-2 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#172033] mb-1">
+                    Contact Email Address *
+                  </label>
+                  <input
+                    type="email"
+                    name="applicantEmail"
+                    value={formData.applicantEmail}
+                    onChange={handleChange}
+                    className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] px-3 py-2 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-semibold text-[#172033] mb-1">
+                    Manufacturing Facility Registered Address
+                  </label>
+                  <input
+                    type="text"
+                    name="addressStreet"
+                    value={`${formData.addressStreet}, ${formData.addressCity}, ${formData.addressState} - ${formData.addressPostalCode}`}
+                    onChange={handleChange}
+                    className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] px-3 py-2 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 2: Instrument Information */}
+          {currentStep === 2 && (
+            <div className="space-y-4">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#0B3A82] border-b border-[#D9E0EA] pb-1">
+                Step 2: Instrument Model & General Characteristics
+              </h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-semibold text-[#172033] mb-1">
+                    Model Name / Commercial Identification Designation *
+                  </label>
+                  <input
+                    type="text"
+                    name="modelName"
+                    placeholder="e.g. Essae DS-215 Precision Electronic Counter Scale"
+                    value={formData.modelName}
+                    onChange={handleChange}
+                    className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] px-3 py-2 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#172033] mb-1">
+                    Model / Series Part Number
+                  </label>
+                  <input
+                    type="text"
+                    name="modelNumber"
+                    value={formData.modelNumber}
+                    onChange={handleChange}
+                    className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] px-3 py-2 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#172033] mb-1">
+                    Evaluation Scope
+                  </label>
+                  <select
+                    name="evaluationType"
+                    value={formData.evaluationType}
+                    onChange={handleChange}
+                    className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] px-3 py-2 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
+                  >
+                    <option value="pattern_approval">Pattern Approval (Full 14 OIML Tests)</option>
+                    <option value="initial_verification">Initial Verification (5 Core Tests)</option>
+                    <option value="subsequent_verification">Subsequent Verification</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#172033] mb-1">
+                    Indication Type
+                  </label>
+                  <input
+                    type="text"
+                    name="indicationType"
+                    value={formData.indicationType}
+                    onChange={handleChange}
+                    className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] px-3 py-2 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#172033] mb-1">
+                    Power Source
+                  </label>
+                  <input
+                    type="text"
+                    name="powerSource"
+                    value={formData.powerSource}
+                    onChange={handleChange}
+                    className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] px-3 py-2 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#172033] mb-1">
+                    Installation / Mobility Type
+                  </label>
+                  <input
+                    type="text"
+                    name="installationType"
+                    value={formData.installationType}
+                    onChange={handleChange}
+                    className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] px-3 py-2 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#172033] mb-1">
+                    Tare Mechanism Functionality
+                  </label>
+                  <input
+                    type="text"
+                    name="hasTare"
+                    value={formData.hasTare}
+                    onChange={handleChange}
+                    className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] px-3 py-2 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 3: Capacity & Accuracy */}
+          {currentStep === 3 && (
+            <div className="space-y-4">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#0B3A82] border-b border-[#D9E0EA] pb-1">
+                Step 3: Metrological Specifications (Capacity & Intervals)
+              </h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[#172033] mb-1">
+                    OIML Accuracy Class *
+                  </label>
+                  <select
+                    name="accuracyClass"
+                    value={formData.accuracyClass}
+                    onChange={handleChange}
+                    className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] px-3 py-2 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden font-bold"
+                  >
+                    <option value="I">Class I — Special Precision (Microbalance / Analytical)</option>
+                    <option value="II">Class II — High Precision (Laboratory / Precious Metal)</option>
+                    <option value="III">Class III — Medium Precision (Commercial / Industrial)</option>
+                    <option value="IIII">Class IIII — Ordinary Precision (Bulk / Weighbridge)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#172033] mb-1">
+                    Maximum Capacity (Max in grams) *
+                  </label>
+                  <input
+                    type="number"
+                    name="maxCapacity"
+                    value={formData.maxCapacity}
+                    onChange={handleChange}
+                    className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] px-3 py-2 text-xs font-mono font-bold text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#172033] mb-1">
+                    Minimum Capacity (Min in grams) *
+                  </label>
+                  <input
+                    type="number"
+                    name="minCapacity"
+                    value={formData.minCapacity}
+                    onChange={handleChange}
+                    className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] px-3 py-2 text-xs font-mono text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#172033] mb-1">
+                    Verification Scale Interval e (in grams) *
+                  </label>
+                  <input
+                    type="number"
+                    name="verificationScaleInterval"
+                    value={formData.verificationScaleInterval}
+                    onChange={handleChange}
+                    className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] px-3 py-2 text-xs font-mono font-bold text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#172033] mb-1">
+                    Actual Scale Interval d (in grams) *
+                  </label>
+                  <input
+                    type="number"
+                    name="scaleInterval"
+                    value={formData.scaleInterval}
+                    onChange={handleChange}
+                    className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] px-3 py-2 text-xs font-mono text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#172033] mb-1">
+                    Operating Temperature Limits
+                  </label>
+                  <input
+                    type="text"
+                    name="temperatureRange"
+                    value={formData.temperatureRange}
+                    onChange={handleChange}
+                    className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] px-3 py-2 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 4: Configuration Review */}
+          {currentStep === 4 && (
+            <div className="space-y-4">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#0B3A82] border-b border-[#D9E0EA] pb-1">
+                Step 4: Review Technical Specifications Before Filing
+              </h4>
+              <div className="rounded border border-[#D9E0EA] bg-[#F5F7FA] p-4 space-y-2.5 text-xs">
+                <div className="flex justify-between border-b border-[#D9E0EA] pb-1.5">
+                  <span className="text-[#667085]">Manufacturer:</span>
+                  <span className="font-bold text-[#172033]">{formData.manufacturerName}</span>
+                </div>
+                <div className="flex justify-between border-b border-[#D9E0EA] pb-1.5">
+                  <span className="text-[#667085]">LMD License No:</span>
+                  <span className="font-mono text-[#172033]">{formData.licenseNumber}</span>
+                </div>
+                <div className="flex justify-between border-b border-[#D9E0EA] pb-1.5">
+                  <span className="text-[#667085]">Model Designation:</span>
+                  <span className="font-bold text-[#0B3A82]">{formData.modelName}</span>
+                </div>
+                <div className="flex justify-between border-b border-[#D9E0EA] pb-1.5">
+                  <span className="text-[#667085]">OIML Accuracy Class:</span>
+                  <span className="font-bold text-[#172033]">Class {formData.accuracyClass}</span>
+                </div>
+                <div className="flex justify-between border-b border-[#D9E0EA] pb-1.5">
+                  <span className="text-[#667085]">Capacity (Max / Min):</span>
+                  <span className="font-mono text-[#172033]">{formData.maxCapacity} g / {formData.minCapacity} g</span>
+                </div>
+                <div className="flex justify-between border-b border-[#D9E0EA] pb-1.5">
+                  <span className="text-[#667085]">Scale Intervals (e / d):</span>
+                  <span className="font-mono text-[#172033]">e = {formData.verificationScaleInterval} g, d = {formData.scaleInterval} g</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#667085]">Resolution n = Max / e:</span>
+                  <span className="font-mono font-bold text-[#0B3A82]">
+                    {(parseFloat(formData.maxCapacity) / parseFloat(formData.verificationScaleInterval)).toLocaleString()} divisions
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 5: Statutory Declaration & Submit */}
+          {currentStep === 5 && (
+            <div className="space-y-4">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#0B3A82] border-b border-[#D9E0EA] pb-1">
+                Step 5: Statutory Undertaking & Submission
+              </h4>
+              <div className="p-4 rounded border border-[#BED7FB] bg-[#EAF2FF] text-xs text-[#0B3A82] leading-relaxed">
+                <p className="font-bold mb-1 flex items-center gap-1.5">
+                  <FileCheck className="w-4 h-4 text-[#0B3A82]" />
+                  Applicant Statutory Declaration
+                </p>
+                <p>
+                  I hereby solemnly declare that the technical specifications, load cell characteristics, and metrological parameters furnished for <strong>{formData.modelName}</strong> comply with the Legal Metrology (General) Rules, 2011 and OIML R-76-1:2006.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#172033] mb-1">
+                  Additional Remarks / Submission Notes
+                </label>
+                <textarea
+                  name="notes"
+                  rows={2}
+                  value={formData.notes}
+                  onChange={handleChange}
+                  className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] px-3 py-2 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Modal Footer Controls */}
+        <div className="border-t border-[#D9E0EA] bg-[#F5F7FA] px-6 py-3 rounded-b-md flex items-center justify-between">
+          <button
+            onClick={handleSaveDraft}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#D9E0EA] bg-white text-xs font-semibold text-[#172033] hover:bg-[#F5F7FA]"
+          >
+            <Save className="w-3.5 h-3.5 text-[#667085]" />
+            <span>Save as Draft</span>
+          </button>
+
+          <div className="flex items-center gap-2">
+            {currentStep > 1 && (
+              <button
+                onClick={handleBack}
+                className="flex items-center gap-1 px-3 py-1.5 rounded border border-[#D9E0EA] bg-white text-xs font-semibold text-[#172033]"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Previous</span>
+              </button>
+            )}
+
+            {currentStep < 5 ? (
+              <button
+                onClick={handleNext}
+                className="flex items-center gap-1 px-4 py-1.5 rounded bg-[#0B3A82] text-xs font-bold text-white hover:bg-[#082A5E]"
+              >
+                <span>Continue</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            ) : (
+              <button
+                onClick={handleSubmit}
+                className="flex items-center gap-1.5 px-5 py-1.5 rounded bg-[#16803C] text-xs font-bold text-white hover:bg-[#126630] shadow-xs"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Submit Application to Legal Metrology</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
