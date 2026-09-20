@@ -4,6 +4,9 @@ import AppHeader from './components/layout/AppHeader';
 import RoleSidebar from './components/layout/RoleSidebar';
 import ReportViewerModal from './components/ReportViewerModal';
 import InstrumentDetailsModal from './components/common/InstrumentDetailsModal';
+import LoginPage from './components/auth/LoginPage';
+import SignupPage from './components/auth/SignupPage';
+import AttachmentManager from './components/common/AttachmentManager';
 
 // Applicant Module Components
 import ApplicantDashboard from './components/applicant/ApplicantDashboard';
@@ -68,7 +71,8 @@ import {
 } from 'lucide-react';
 
 function MainAppContent() {
-  const { currentRole, currentUser } = useAuth();
+  const { currentRole, currentUser, isAuthenticated } = useAuth();
+  const [authScreen, setAuthScreen] = useState(null); // null, 'login', 'signup'
 
   // Application database / state
   const [applications, setApplications] = useState(SEED_APPLICATIONS);
@@ -872,6 +876,24 @@ function MainAppContent() {
 
     return null;
   };
+
+  if (authScreen === 'login') {
+    return (
+      <LoginPage
+        onNavigateToSignup={() => setAuthScreen('signup')}
+        onSuccess={() => setAuthScreen(null)}
+      />
+    );
+  }
+
+  if (authScreen === 'signup') {
+    return (
+      <SignupPage
+        onNavigateToLogin={() => setAuthScreen('login')}
+        onSuccess={() => setAuthScreen(null)}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F5F7FA] text-[#172033] flex flex-col font-sans selection:bg-[#0B3A82] selection:text-white">

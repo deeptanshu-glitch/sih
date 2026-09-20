@@ -20,7 +20,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 
 export default function AppHeader({ onOpenReport, activeApplication }) {
-  const { currentRole, currentUser, switchRole, allPersonas } = useAuth();
+  const { currentRole, currentUser, switchRole, allPersonas, logout } = useAuth();
   const [isRoleDropdownOpen, setIsRoleDropdownOpen] = useState(false);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
@@ -231,9 +231,19 @@ export default function AppHeader({ onOpenReport, activeApplication }) {
                     License No: {currentUser.licenseNumber}
                   </div>
                 )}
-                <div className="text-[10px] text-[#667085]">
+                <div className="text-[10px] text-[#667085] mb-2">
                   National Metrology Single Sign-On (SSO) Active
                 </div>
+                <button
+                  onClick={() => {
+                    setIsProfileDropdownOpen(false);
+                    logout();
+                  }}
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-[#FDF2F2] border border-[#F8B4B4] text-[#9B1C1C] hover:bg-[#FDE8E8] font-bold text-xs cursor-pointer transition-all"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Sign Out / Logout</span>
+                </button>
               </div>
             )}
           </div>

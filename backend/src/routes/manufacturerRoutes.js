@@ -6,16 +6,19 @@ import {
   updateManufacturer,
   deleteManufacturer,
 } from '../controllers/manufacturerController.js';
+import { authenticate, authorize } from '../middleware/auth.js';
 
 const router = express.Router();
 
+router.use(authenticate);
+
 router.route('/')
-  .post(createManufacturer)
-  .get(getManufacturers);
+  .post(authorize('admin', 'reviewer', 'engineer'), createManufacturer)
+  .get(authorize('admin', 'reviewer', 'engineer'), getManufacturers);
 
 router.route('/:id')
-  .get(getManufacturerById)
-  .put(updateManufacturer)
-  .delete(deleteManufacturer);
+  .get(authorize('admin', 'reviewer', 'engineer'), getManufacturerById)
+  .put(authorize('admin', 'engineer'), updateManufacturer)
+  .delete(authorize('admin'), deleteManufacturer);
 
 export default router;

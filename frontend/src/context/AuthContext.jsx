@@ -1,18 +1,10 @@
-import React, { createContext, useContext, useState } from 'react';
-
-/**
- * 4 Distinct User Roles:
- * 1. 'applicant' - Manufacturer / Applicant
- * 2. 'evaluator' - Legal Metrology Officer / Evaluator
- * 3. 'reviewer'  - Reviewer / Approving Authority
- * 4. 'admin'     - Administrator
- */
+import React, { createContext, useContext, useState, useEffect } from 'react';
 
 export const USER_PERSONAS = {
   applicant: {
     id: 'usr-applicant-01',
-    role: 'applicant',
-    roleTitle: 'Applicant / Manufacturer',
+    role: 'engineer',
+    roleTitle: 'Applicant / Manufacturer Engineer',
     name: 'Rajesh Sharma',
     organization: 'Essae-Teraoka Weighing Systems Pvt Ltd',
     email: 'rajesh.sharma@essae.example.com',
@@ -21,9 +13,21 @@ export const USER_PERSONAS = {
     badgeColor: 'bg-emerald-900/60 text-emerald-300 border-emerald-700',
     defaultPath: 'applicant',
   },
+  engineer: {
+    id: 'usr-evaluator-01',
+    role: 'engineer',
+    roleTitle: 'Metrological Test Engineer',
+    name: 'Er. Sunita Verma',
+    organization: 'National Metrology Laboratory / Legal Metrology Wing',
+    email: 's.verma@legalmetrology.gov.in',
+    designation: 'Senior Metrological Evaluation Officer',
+    avatar: 'SV',
+    badgeColor: 'bg-blue-900/60 text-blue-300 border-blue-700',
+    defaultPath: 'engineer',
+  },
   evaluator: {
     id: 'usr-evaluator-01',
-    role: 'evaluator',
+    role: 'engineer',
     roleTitle: 'Legal Metrology Officer',
     name: 'Er. Sunita Verma',
     organization: 'National Metrology Laboratory / Legal Metrology Wing',
@@ -62,44 +66,123 @@ export const USER_PERSONAS = {
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [currentRole, setCurrentRole] = useState(() => {
-    return localStorage.getItem('nawi_active_role') || 'applicant';
+  const [token, setToken] = useState(() => localStorage.getItem('nawi_jwt_token') || null);
+  const [user, setUser] = useState(() => {
+    const saved = localStorage.getItem('nawi_user_data');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {
+        // invalid JSON
+      }
+    }
+    return null;
   });
 
-  const currentUser = USER_PERSONAS[currentRole] || USER_PERSONAS.applicant;
+  const [currentRole, setCurrentRole] = useState(() => {
+    return localStorage.getItem('nawi_active_role') || (user?.role || 'engineer');
+  });
+
+  useEffect(() => {
+    if (user?.role) {
+      setCurrentRole(user.role === 'evaluator' ? 'engineer' : user.role);
+    }
+  }, [user]);
+
+  const activePersona = USER_PERSONAS[currentRole] || USER_PERSONAS.engineer;
+  const currentUser = user || activePersona;
+
+  const login = async (email, password) => {
+    const response = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || 'Login failed');
+    }
+
+    const { token: jwtToken, user: userData } = data;
+    setToken(jwtToken);
+    setUser(userData);
+    const userRole = userData.role === 'evaluator' ? 'engineer' : userData.role;
+    setCurrentRole(userRole);
+
+    localStorage.setItem('nawi_jwt_token', jwtToken);
+    localStorage.setItem('nawi_user_data', JSON.stringify(userData));
+    localStorage.setItem('nawi_active_role', userRole);
+
+    return userData;
+  };
+
+  const signup = async (formData) => {
+    const response = await fetch('/api/auth/signup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(formData),
+    });
+
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || 'Registration failed');
+    }
+
+    const { token: jwtToken, user: userData } = data;
+    setToken(jwtToken);
+    setUser(userData);
+    const userRole = userData.role === 'evaluator' ? 'engineer' : userData.role;
+    setCurrentRole(userRole);
+
+    localStorage.setItem('nawi_jwt_token', jwtToken);
+    localStorage.setItem('nawi_user_data', JSON.stringify(userData));
+    localStorage.setItem('nawi_active_role', userRole);
+
+    return userData;
+  };
+
+  const logout = () => {
+    setToken(null);
+    setUser(null);
+    localStorage.removeItem('nawi_jwt_token');
+    localStorage.removeItem('nawi_user_data');
+    localStorage.removeItem('nawi_active_role');
+  };
 
   const switchRole = (newRole) => {
     if (USER_PERSONAS[newRole]) {
-      setCurrentRole(newRole);
-      localStorage.setItem('nawi_active_role', newRole);
+      const normalizedRole = newRole === 'evaluator' ? 'engineer' : newRole;
+      setCurrentRole(normalizedRole);
+      localStorage.setItem('nawi_active_role', normalizedRole);
     }
   };
 
   const hasPermission = (permission) => {
+    const role = currentRole === 'evaluator' ? 'engineer' : currentRole;
+
     switch (permission) {
       case 'CREATE_APPLICATION':
       case 'EDIT_DRAFT':
       case 'SUBMIT_APPLICATION':
       case 'RESPOND_CORRECTION':
-        return currentRole === 'applicant';
-
       case 'PERFORM_TESTS':
       case 'ENTER_OBSERVATIONS':
       case 'SUBMIT_EVALUATION':
       case 'REQUEST_EVALUATOR_CORRECTION':
-        return currentRole === 'evaluator';
+        return role === 'engineer' || role === 'applicant';
 
       case 'APPROVE_APPLICATION':
       case 'REJECT_APPLICATION':
       case 'REQUEST_REVIEWER_CORRECTION':
       case 'SIGN_REPORT':
-        return currentRole === 'reviewer';
+        return role === 'reviewer';
 
       case 'MANAGE_USERS':
       case 'MANAGE_RULES':
       case 'SYSTEM_CONFIG':
       case 'OVERSEE_ALL':
-        return currentRole === 'admin';
+        return role === 'admin';
 
       default:
         return false;
@@ -109,8 +192,14 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider
       value={{
-        currentRole,
+        token,
+        user,
+        isAuthenticated: !!token || !!user,
+        currentRole: currentRole === 'evaluator' ? 'engineer' : currentRole,
         currentUser,
+        login,
+        signup,
+        logout,
         switchRole,
         hasPermission,
         allPersonas: USER_PERSONAS,
