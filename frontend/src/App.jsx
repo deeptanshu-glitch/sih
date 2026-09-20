@@ -579,8 +579,8 @@ function MainAppContent() {
       );
     }
 
-    // 2. EVALUATOR ROLE VIEWS
-    if (currentRole === 'evaluator') {
+    // 2. EVALUATOR / ENGINEER ROLE VIEWS
+    if (currentRole === 'evaluator' || currentRole === 'engineer') {
       if (activeTab === 'testing_workspace' && activeEvaluationSession) {
         return (
           <div className="flex-1 flex -m-6 h-[calc(100vh-100px)]">
@@ -877,19 +877,19 @@ function MainAppContent() {
     return null;
   };
 
-  if (authScreen === 'login') {
+  if (!isAuthenticated && authScreen === 'signup') {
     return (
-      <LoginPage
-        onNavigateToSignup={() => setAuthScreen('signup')}
-        onSuccess={() => setAuthScreen(null)}
+      <SignupPage
+        onNavigateToLogin={() => setAuthScreen('login')}
+        onSuccess={() => setAuthScreen('login')}
       />
     );
   }
 
-  if (authScreen === 'signup') {
+  if (!isAuthenticated) {
     return (
-      <SignupPage
-        onNavigateToLogin={() => setAuthScreen('login')}
+      <LoginPage
+        onNavigateToSignup={() => setAuthScreen('signup')}
         onSuccess={() => setAuthScreen(null)}
       />
     );

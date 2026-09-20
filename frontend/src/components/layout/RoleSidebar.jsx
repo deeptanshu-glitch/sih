@@ -26,7 +26,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 
 export default function RoleSidebar({ activeTab, onSelectTab, counts = {} }) {
-  const { currentRole, currentUser, switchRole } = useAuth();
+  const { currentRole, currentUser, logout } = useAuth();
 
   // 1. APPLICANT SIDEBAR SPECIFICATION
   const applicantNav = [
@@ -39,7 +39,7 @@ export default function RoleSidebar({ activeTab, onSelectTab, counts = {} }) {
     { id: 'profile', label: 'Profile', icon: User },
   ];
 
-  // 2. EVALUATOR SIDEBAR SPECIFICATION
+  // 2. EVALUATOR / ENGINEER SIDEBAR SPECIFICATION
   const evaluatorNav = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'assigned_applications', label: 'Assigned Applications', icon: ClipboardList, count: counts.assigned || 0 },
@@ -79,6 +79,7 @@ export default function RoleSidebar({ activeTab, onSelectTab, counts = {} }) {
     switch (currentRole) {
       case 'applicant':
         return applicantNav;
+      case 'engineer':
       case 'evaluator':
         return evaluatorNav;
       case 'reviewer':
@@ -86,7 +87,7 @@ export default function RoleSidebar({ activeTab, onSelectTab, counts = {} }) {
       case 'admin':
         return adminNav;
       default:
-        return applicantNav;
+        return evaluatorNav;
     }
   };
 
@@ -101,6 +102,7 @@ export default function RoleSidebar({ activeTab, onSelectTab, counts = {} }) {
           icon: Building2,
           color: 'text-[#0B3A82]',
         };
+      case 'engineer':
       case 'evaluator':
         return {
           title: 'Evaluator Desk',
@@ -163,7 +165,7 @@ export default function RoleSidebar({ activeTab, onSelectTab, counts = {} }) {
               <button
                 key={item.id}
                 onClick={() => onSelectTab(item.id)}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium transition-all ${
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium transition-all cursor-pointer ${
                   isActive
                     ? 'bg-[#0B3A82] text-white font-semibold shadow-xs'
                     : item.isAction
@@ -197,12 +199,9 @@ export default function RoleSidebar({ activeTab, onSelectTab, counts = {} }) {
       <div className="p-3 border-t border-[#D9E0EA] bg-[#F5F7FA]">
         <button
           onClick={() => {
-            if (window.confirm('Log out from current session?')) {
-              switchRole('applicant');
-              onSelectTab('dashboard');
-            }
+            logout();
           }}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-xs font-semibold text-[#B3261E] hover:bg-[#FDEDEC] border border-[#FADBD8] transition-all"
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-xs font-semibold text-[#B3261E] hover:bg-[#FDEDEC] border border-[#FADBD8] transition-all cursor-pointer"
         >
           <LogOut className="w-4 h-4" />
           <span>Logout</span>

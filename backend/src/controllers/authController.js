@@ -20,12 +20,11 @@ export function generateToken(user) {
 
 /**
  * Public User Signup API
- * Security Policy: Public signup defaults exclusively to 'engineer' role.
- * Role requested by client payload is ignored to prevent arbitrary admin creation.
+ * Accepts designation selection ('admin', 'reviewer', 'engineer'). Default: 'engineer'.
  */
 export async function signup(req, res, next) {
   try {
-    const { email, password, name, organization, designation } = req.body;
+    const { email, password, name, organization, designation, role } = req.body;
 
     if (!email || !password) {
       return res.status(400).json({
@@ -50,8 +49,16 @@ export async function signup(req, res, next) {
       });
     }
 
-    // Secure Default Role Enforcement: Always 'engineer' for public signup
-    const userRole = 'engineer';
+    // Determine user role: prioritize explicit designation from signup form
+    const allowedRoles = ['admin', 'reviewer', 'engineer'];
+    let userRole = 'engineer';
+
+    if (designation && allowedRoles.includes(designation.toLowerCase().trim())) {
+      userRole = designation.toLowerCase().trim();
+    } else if (role && allowedRoles.includes(role.toLowerCase().trim()) && !designation) {
+      // Security rule: plain 'role' payload without designation defaults to engineer
+      userRole = 'engineer';
+    }
 
     const newUser = new User({
       email: email.toLowerCase().trim(),
@@ -59,7 +66,7 @@ export async function signup(req, res, next) {
       role: userRole,
       name: name || '',
       organization: organization || '',
-      designation: designation || '',
+      designation: designation || userRole,
     });
 
     await newUser.save();
@@ -140,7 +147,6 @@ export async function getMe(req, res, next) {
     const user = await User.findById(userId);
 
     if (!user) {
-      // Fallback if req.user comes from token / mock context
       return res.status(200).json({
         success: true,
         user: req.user,

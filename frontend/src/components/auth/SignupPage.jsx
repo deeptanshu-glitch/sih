@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Scale, User, Mail, Lock, Eye, EyeOff, ShieldCheck, UserPlus, ArrowLeft } from 'lucide-react';
+import { Scale, User, Mail, Lock, Eye, EyeOff, ShieldCheck, UserPlus, ArrowLeft, Shield } from 'lucide-react';
 
 export default function SignupPage({ onNavigateToLogin, onSuccess }) {
   const { signup } = useAuth();
@@ -9,7 +9,7 @@ export default function SignupPage({ onNavigateToLogin, onSuccess }) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [organization, setOrganization] = useState('');
-  const [designation, setDesignation] = useState('');
+  const [designation, setDesignation] = useState('engineer');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -42,6 +42,7 @@ export default function SignupPage({ onNavigateToLogin, onSuccess }) {
         password,
         organization,
         designation,
+        role: designation,
       });
       if (onSuccess) onSuccess();
     } catch (err) {
@@ -134,15 +135,18 @@ export default function SignupPage({ onNavigateToLogin, onSuccess }) {
                   className="block w-full px-3 py-1.5 border border-[#D9E0EA] rounded bg-[#F5F7FA] text-xs text-[#172033] focus:outline-hidden focus:border-[#0B3A82] focus:bg-white"
                 />
               </div>
+
               <div>
-                <label className="block text-xs font-bold text-[#172033] mb-1">Designation</label>
-                <input
-                  type="text"
+                <label className="block text-xs font-bold text-[#172033] mb-1">Designation / Role *</label>
+                <select
                   value={designation}
                   onChange={(e) => setDesignation(e.target.value)}
-                  placeholder="Senior Officer"
-                  className="block w-full px-3 py-1.5 border border-[#D9E0EA] rounded bg-[#F5F7FA] text-xs text-[#172033] focus:outline-hidden focus:border-[#0B3A82] focus:bg-white"
-                />
+                  className="block w-full px-3 py-1.5 border border-[#D9E0EA] rounded bg-[#F5F7FA] text-xs text-[#172033] font-semibold focus:outline-hidden focus:border-[#0B3A82] focus:bg-white cursor-pointer"
+                >
+                  <option value="engineer">engineer (Metrological Test Officer)</option>
+                  <option value="reviewer">reviewer (Approving Authority)</option>
+                  <option value="admin">admin (System Administrator)</option>
+                </select>
               </div>
             </div>
 
