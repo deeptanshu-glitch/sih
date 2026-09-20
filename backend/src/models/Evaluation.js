@@ -1,10 +1,7 @@
 import mongoose from 'mongoose';
 
 /**
- * Test Sub-Document Schema (Interface with Member 3 & Member 4)
- * Member 3 enters observations & operator info.
- * Member 2 calculates and populates calculated, appliedMPE, verdict, and rule references.
- * Member 4 consumes this data directly for PDF/Word reports.
+ * Test Sub-Document Schema (Interface with OIML R76 Calculation Engine)
  */
 const testSchema = new mongoose.Schema(
   {
@@ -68,20 +65,35 @@ const testSchema = new mongoose.Schema(
 );
 
 /**
- * Evaluation Schema
- * Represents a complete OIML R 76 evaluation / verification session.
+ * Evaluation / Application Schema
  */
 const evaluationSchema = new mongoose.Schema(
   {
+    applicationNumber: {
+      type: String,
+      trim: true,
+    },
     instrumentId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Instrument',
       required: [true, 'instrumentId is required'],
     },
+    createdBy: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    assignedInspectorId: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    assignedOfficer: {
+      type: String,
+      default: 'Unassigned',
+    },
     evaluationType: {
       type: String,
-      enum: ['initial_verification', 'subsequent_verification', 'in_service_inspection', 'pattern_approval'],
-      default: 'initial_verification',
+      enum: ['initial_verification', 'subsequent_verification', 'in_service_inspection', 'pattern_approval', 'typeApproval', 'initialVerification'],
+      default: 'pattern_approval',
     },
     status: {
       type: String,
@@ -89,7 +101,9 @@ const evaluationSchema = new mongoose.Schema(
         'DRAFT',
         'SUBMITTED',
         'UNDER_EVALUATION',
+        'TESTING',
         'IN_PROGRESS',
+        'PENDING_REVIEW',
         'UNDER_REVIEW',
         'APPROVED',
         'REJECTED',
@@ -99,6 +113,7 @@ const evaluationSchema = new mongoose.Schema(
         'INCOMPLETE',
       ],
       default: 'DRAFT',
+      index: true,
     },
     overallVerdict: {
       type: String,
@@ -140,10 +155,6 @@ const evaluationSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
-    assignedOfficer: {
-      type: String,
-      default: 'Er. R. Sharma (Senior Metrologist)',
-    },
     applicantName: {
       type: String,
       default: '',
@@ -170,19 +181,10 @@ const evaluationSchema = new mongoose.Schema(
       operator: String,
       date: String,
     },
-    labConditions: {
-      labId: String,
-      temperatureC: Number,
-      humidityPct: Number,
-      pressureHpa: Number,
-      supplyVoltage: Number,
-      date: String,
-      operator: String,
-    },
     attachments: [
       {
         fileUrl: { type: String, required: true },
-        type: { type: String, default: 'photo' }, // 'photo', 'nameplate', 'seal', 'diagram'
+        type: { type: String, default: 'photo' },
         caption: { type: String, default: '' },
         uploadedBy: { type: String, default: '' },
         uploadedAt: { type: Date, default: Date.now },
@@ -212,6 +214,15 @@ const evaluationSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+// Pre-save hook to generate applicationNumber if absent
+evaluationSchema.pre('save', function () {
+  if (!this.applicationNumber) {
+    const year = new Date().getFullYear();
+    const rand = Math.floor(100000 + Math.random() * 900000);
+    this.applicationNumber = `IND-LM-${year}-${rand}`;
+  }
+});
 
 evaluationSchema.set('toJSON', {
   virtuals: true,

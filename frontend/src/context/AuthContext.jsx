@@ -2,17 +2,14 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 
 const AuthContext = createContext(null);
 
-async function parseResponse(response) {
-  const contentType = response.headers.get('content-type');
-  if (contentType && contentType.includes('application/json')) {
-    try {
-      return await response.json();
-    } catch (e) {
-      throw new Error('Invalid JSON response from backend server.');
-    }
-  }
-  const text = await response.text();
-  throw new Error(text || `Backend server returned HTTP status ${response.status}`);
+export function normalizeRole(role) {
+  if (!role) return 'inspector';
+  const lower = role.toLowerCase().trim();
+  if (lower === 'admin') return 'admin';
+  if (lower === 'manufacturer' || lower === 'applicant') return 'manufacturer';
+  if (lower === 'inspector' || lower === 'engineer' || lower === 'evaluator') return 'inspector';
+  if (lower === 'approving_authority' || lower === 'reviewer' || lower === 'authority') return 'approving_authority';
+  return lower;
 }
 
 export function AuthProvider({ children }) {
@@ -23,26 +20,30 @@ export function AuthProvider({ children }) {
       try {
         return JSON.parse(saved);
       } catch (e) {
-        // invalid JSON
+        // ignore
       }
     }
     return null;
   });
+  const [previewRole, setPreviewRole] = useState(() => localStorage.getItem('nawi_preview_role') || null);
 
   const isAuthenticated = !!token && !!user;
 
-  const currentRole = user?.role ? (user.role === 'evaluator' ? 'engineer' : user.role) : 'guest';
+  const actualRole = user?.role ? normalizeRole(user.role) : 'guest';
+  const currentRole = previewRole || actualRole;
 
-  // Format user display attributes based on authenticated user data
   const currentUser = user
     ? {
         ...user,
+        role: currentRole,
         roleTitle:
-          user.role === 'admin'
+          currentRole === 'admin'
             ? 'System Administrator'
-            : user.role === 'reviewer'
-            ? 'Reviewer / Approving Authority'
-            : 'Metrological Test Engineer',
+            : currentRole === 'manufacturer'
+            ? 'Registered Manufacturer / Applicant'
+            : currentRole === 'approving_authority'
+            ? 'Statutory Approving Authority'
+            : 'Metrological Verification Inspector',
         avatar: user.name
           ? user.name
               .split(' ')
@@ -50,9 +51,15 @@ export function AuthProvider({ children }) {
               .join('')
               .toUpperCase()
               .slice(0, 2)
-          : 'U',
+          : 'GOI',
       }
     : null;
+
+  const switchRole = (newRole) => {
+    const normalized = normalizeRole(newRole);
+    setPreviewRole(normalized);
+    localStorage.setItem('nawi_preview_role', normalized);
+  };
 
   const login = async (email, password) => {
     let response;
@@ -63,11 +70,10 @@ export function AuthProvider({ children }) {
         body: JSON.stringify({ email, password }),
       });
     } catch (err) {
-      throw new Error('Unable to connect to backend server. Please check your network or ensure backend server is running on port 5000.');
+      throw new Error('Unable to connect to backend server. Ensure backend is running.');
     }
 
-    const data = await parseResponse(response);
-
+    const data = await response.json();
     if (!response.ok || !data.success) {
       throw new Error(data.error || 'Login failed');
     }
@@ -75,6 +81,8 @@ export function AuthProvider({ children }) {
     const { token: jwtToken, user: userData } = data;
     setToken(jwtToken);
     setUser(userData);
+    setPreviewRole(null);
+    localStorage.removeItem('nawi_preview_role');
 
     localStorage.setItem('nawi_jwt_token', jwtToken);
     localStorage.setItem('nawi_user_data', JSON.stringify(userData));
@@ -91,11 +99,10 @@ export function AuthProvider({ children }) {
         body: JSON.stringify(formData),
       });
     } catch (err) {
-      throw new Error('Unable to connect to backend server. Please check your network or ensure backend server is running on port 5000.');
+      throw new Error('Unable to connect to backend server. Ensure backend is running.');
     }
 
-    const data = await parseResponse(response);
-
+    const data = await response.json();
     if (!response.ok || !data.success) {
       throw new Error(data.error || 'Registration failed');
     }
@@ -103,6 +110,8 @@ export function AuthProvider({ children }) {
     const { token: jwtToken, user: userData } = data;
     setToken(jwtToken);
     setUser(userData);
+    setPreviewRole(null);
+    localStorage.removeItem('nawi_preview_role');
 
     localStorage.setItem('nawi_jwt_token', jwtToken);
     localStorage.setItem('nawi_user_data', JSON.stringify(userData));
@@ -113,41 +122,10 @@ export function AuthProvider({ children }) {
   const logout = () => {
     setToken(null);
     setUser(null);
+    setPreviewRole(null);
     localStorage.removeItem('nawi_jwt_token');
     localStorage.removeItem('nawi_user_data');
-    localStorage.removeItem('nawi_active_role');
-  };
-
-  const hasPermission = (permission) => {
-    if (!isAuthenticated) return false;
-    const role = currentRole;
-
-    switch (permission) {
-      case 'CREATE_APPLICATION':
-      case 'EDIT_DRAFT':
-      case 'SUBMIT_APPLICATION':
-      case 'RESPOND_CORRECTION':
-      case 'PERFORM_TESTS':
-      case 'ENTER_OBSERVATIONS':
-      case 'SUBMIT_EVALUATION':
-      case 'REQUEST_EVALUATOR_CORRECTION':
-        return role === 'engineer' || role === 'applicant';
-
-      case 'APPROVE_APPLICATION':
-      case 'REJECT_APPLICATION':
-      case 'REQUEST_REVIEWER_CORRECTION':
-      case 'SIGN_REPORT':
-        return role === 'reviewer';
-
-      case 'MANAGE_USERS':
-      case 'MANAGE_RULES':
-      case 'SYSTEM_CONFIG':
-      case 'OVERSEE_ALL':
-        return role === 'admin';
-
-      default:
-        return false;
-    }
+    localStorage.removeItem('nawi_preview_role');
   };
 
   return (
@@ -161,7 +139,7 @@ export function AuthProvider({ children }) {
         login,
         signup,
         logout,
-        hasPermission,
+        switchRole,
       }}
     >
       {children}

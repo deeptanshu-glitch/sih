@@ -18,9 +18,18 @@ const instrumentSchema = new mongoose.Schema(
         message: 'Referenced manufacturer does not exist',
       },
     },
+    createdBy: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
     modelName: {
       type: String,
       required: [true, 'Model name is required'],
+      trim: true,
+    },
+    instrumentType: {
+      type: String,
+      default: 'Electronic Non-Automatic Weighing Instrument',
       trim: true,
     },
     maxCapacity: {
@@ -28,7 +37,6 @@ const instrumentSchema = new mongoose.Schema(
       required: [true, 'Maximum capacity (maxCapacity) is required'],
       validate: {
         validator: function (value) {
-          // When creating or updating via save()
           const minCap = this.minCapacity !== undefined ? this.minCapacity : this.getUpdate ? this.getUpdate().minCapacity : undefined;
           if (minCap !== undefined && minCap !== null) {
             return value > minCap;
@@ -53,6 +61,11 @@ const instrumentSchema = new mongoose.Schema(
       required: [true, 'Scale interval d is required'],
       gt: [0, 'Scale interval d must be greater than 0'],
     },
+    unit: {
+      type: String,
+      default: 'kg',
+      trim: true,
+    },
     accuracyClass: {
       type: String,
       required: [true, 'Accuracy class is required'],
@@ -65,11 +78,37 @@ const instrumentSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Indication type is required'],
       trim: true,
+      default: 'Digital',
     },
     powerSource: {
       type: String,
       required: [true, 'Power source is required'],
       trim: true,
+      default: '230V AC / 50Hz Mains',
+    },
+    installationType: {
+      type: String,
+      default: 'Benchtop / Fixed',
+      trim: true,
+    },
+    tare: {
+      type: String,
+      default: 'Subtractive Tare Device',
+      trim: true,
+    },
+    zeroSetting: {
+      type: String,
+      default: 'Semi-automatic Zero-Setting',
+      trim: true,
+    },
+    serialNumber: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    isDraft: {
+      type: Boolean,
+      default: false,
     },
   },
   {

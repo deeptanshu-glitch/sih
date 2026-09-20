@@ -1,18 +1,17 @@
 import mongoose from 'mongoose';
 import Evaluation from '../models/Evaluation.js';
 import Instrument from '../models/Instrument.js';
+import User from '../models/User.js';
+import { calculateEvaluationVerdict } from '../services/compliance/evaluationVerdictEngine.js';
+import { logAudit } from '../utils/auditLogger.js';
+import { sendNotification } from '../utils/notifier.js';
 
-/**
- * Evaluation Controller
- * Handles Evaluation session lifecycle for Member 3 (Test Forms), Member 4 (Reporting), and Member 5 (Dashboard).
- */
-
-// POST /api/evaluations
+// POST /api/evaluations (Create Application / Evaluation Draft)
 export async function createEvaluation(req, res, next) {
   try {
     const {
       instrumentId,
-      evaluationType = 'initial_verification',
+      evaluationType = 'pattern_approval',
       environmentalConditions,
       labConditions,
       notes,
@@ -40,24 +39,44 @@ export async function createEvaluation(req, res, next) {
       });
     }
 
-    // Support both labConditions & environmentalConditions naming from specs
     const envData = environmentalConditions || {
-      temperature: labConditions?.temperatureC || labConditions?.temperature,
-      relativeHumidity: labConditions?.humidityPct || labConditions?.relativeHumidity,
-      atmosphericPressure: labConditions?.pressureHpa || labConditions?.atmosphericPressure,
+      temperature: labConditions?.temperatureC || labConditions?.temperature || 23,
+      relativeHumidity: labConditions?.humidityPct || labConditions?.relativeHumidity || 55,
+      atmosphericPressure: labConditions?.pressureHpa || labConditions?.atmosphericPressure || 1013,
     };
 
     const evaluation = new Evaluation({
       instrumentId,
+      createdBy: req.user?.id || req.user?.userId || null,
+      applicantName: req.user?.name || req.user?.organization || 'Applicant',
+      applicantEmail: req.user?.email || '',
       evaluationType,
       status: 'DRAFT',
       overallVerdict: null,
       environmentalConditions: envData,
       notes,
       tests: [],
+      auditTrail: [
+        {
+          action: 'APPLICATION_CREATED',
+          performedBy: req.user?.name || req.user?.email || 'User',
+          role: req.user?.role || 'manufacturer',
+          details: 'Application draft initiated',
+        },
+      ],
     });
 
     await evaluation.save();
+
+    await logAudit({
+      user: req.user,
+      action: 'APPLICATION_CREATED',
+      entity: 'Evaluation',
+      entityId: evaluation._id,
+      details: { applicationNumber: evaluation.applicationNumber, instrumentId },
+      req,
+    });
+
     const populated = await Evaluation.findById(evaluation._id).populate({
       path: 'instrumentId',
       populate: { path: 'manufacturerId' },
@@ -65,7 +84,7 @@ export async function createEvaluation(req, res, next) {
 
     return res.status(201).json({
       success: true,
-      message: 'Evaluation session created successfully',
+      message: 'Evaluation / Application draft created successfully',
       data: populated,
     });
   } catch (err) {
@@ -73,36 +92,80 @@ export async function createEvaluation(req, res, next) {
   }
 }
 
-// GET /api/evaluations
+// GET /api/evaluations (List with RBAC, Search, Status Filter & Pagination)
 export async function getEvaluations(req, res, next) {
   try {
-    const { status, instrumentId, evaluationType } = req.query;
+    const page = parseInt(req.query.page, 10) || 1;
+    const limit = parseInt(req.query.limit, 10) || 20;
+    const skip = (page - 1) * limit;
+
+    const { status, instrumentId, evaluationType, search, myAssigned } = req.query;
     const filter = {};
 
-    if (status) filter.status = status;
+    // RBAC filtering
+    if (req.user && req.user.role === 'manufacturer') {
+      filter.$or = [
+        { createdBy: req.user.id || req.user.userId },
+        { applicantEmail: req.user.email },
+      ];
+    } else if (req.user && req.user.role === 'inspector' && myAssigned === 'true') {
+      filter.assignedInspectorId = req.user.id || req.user.userId;
+    }
+
+    if (status && status !== 'all') {
+      if (status === 'PENDING_REVIEW' || status === 'UNDER_REVIEW') {
+        filter.status = { $in: ['PENDING_REVIEW', 'UNDER_REVIEW'] };
+      } else if (status === 'UNDER_EVALUATION' || status === 'TESTING' || status === 'IN_PROGRESS') {
+        filter.status = { $in: ['UNDER_EVALUATION', 'TESTING', 'IN_PROGRESS'] };
+      } else {
+        filter.status = status;
+      }
+    }
+
     if (evaluationType) filter.evaluationType = evaluationType;
     if (instrumentId && mongoose.Types.ObjectId.isValid(instrumentId)) {
       filter.instrumentId = instrumentId;
     }
 
-    const evaluations = await Evaluation.find(filter)
-      .populate({
-        path: 'instrumentId',
-        populate: { path: 'manufacturerId' },
-      })
-      .sort({ createdAt: -1 });
+    if (search && search.trim()) {
+      filter.$or = [
+        { applicationNumber: new RegExp(search.trim(), 'i') },
+        { applicantName: new RegExp(search.trim(), 'i') },
+        { reportNumber: new RegExp(search.trim(), 'i') },
+      ];
+    }
+
+    const [evaluations, total] = await Promise.all([
+      Evaluation.find(filter)
+        .populate({
+          path: 'instrumentId',
+          populate: { path: 'manufacturerId' },
+        })
+        .populate('assignedInspectorId', 'name email designation organization')
+        .populate('createdBy', 'name email organization')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit),
+      Evaluation.countDocuments(filter),
+    ]);
 
     return res.status(200).json({
       success: true,
       count: evaluations.length,
       data: evaluations,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
     });
   } catch (err) {
     next(err);
   }
 }
 
-// GET /api/evaluations/:id
+// GET /api/evaluations/:id (Get Single Application / Evaluation)
 export async function getEvaluationById(req, res, next) {
   try {
     const { id } = req.params;
@@ -114,16 +177,31 @@ export async function getEvaluationById(req, res, next) {
       });
     }
 
-    const evaluation = await Evaluation.findById(id).populate({
-      path: 'instrumentId',
-      populate: { path: 'manufacturerId' },
-    });
+    const evaluation = await Evaluation.findById(id)
+      .populate({
+        path: 'instrumentId',
+        populate: { path: 'manufacturerId' },
+      })
+      .populate('assignedInspectorId', 'name email designation organization')
+      .populate('createdBy', 'name email organization');
 
     if (!evaluation) {
       return res.status(404).json({
         success: false,
         error: `Evaluation with ID '${id}' not found`,
       });
+    }
+
+    // IDOR Protection for Manufacturer
+    if (req.user && req.user.role === 'manufacturer') {
+      const isCreator = evaluation.createdBy && (evaluation.createdBy._id ? evaluation.createdBy._id.toString() : evaluation.createdBy.toString()) === req.user.id;
+      const isEmailMatch = evaluation.applicantEmail === req.user.email;
+      if (!isCreator && !isEmailMatch) {
+        return res.status(403).json({
+          success: false,
+          error: 'Access denied. You can only view your own applications.',
+        });
+      }
     }
 
     return res.status(200).json({
@@ -135,7 +213,476 @@ export async function getEvaluationById(req, res, next) {
   }
 }
 
-// PUT /api/evaluations/:id
+// POST /api/evaluations/:id/submit (Submit Draft for Evaluation)
+export async function submitApplication(req, res, next) {
+  try {
+    const { id } = req.params;
+    const evaluation = await Evaluation.findById(id);
+
+    if (!evaluation) {
+      return res.status(404).json({ success: false, error: 'Application not found' });
+    }
+
+    if (!['DRAFT', 'CORRECTION_REQUIRED'].includes(evaluation.status)) {
+      return res.status(400).json({
+        success: false,
+        error: `Cannot submit application in status '${evaluation.status}'`,
+      });
+    }
+
+    evaluation.status = 'SUBMITTED';
+    evaluation.auditTrail.push({
+      action: 'APPLICATION_SUBMITTED',
+      performedBy: req.user?.name || req.user?.email || 'Manufacturer',
+      role: req.user?.role || 'manufacturer',
+      details: 'Application submitted for government evaluation',
+    });
+
+    await evaluation.save();
+
+    await logAudit({
+      user: req.user,
+      action: 'APPLICATION_SUBMITTED',
+      entity: 'Evaluation',
+      entityId: evaluation._id,
+      details: { applicationNumber: evaluation.applicationNumber },
+      req,
+    });
+
+    // Notify Admins
+    const adminUsers = await User.find({ role: 'admin' });
+    for (const admin of adminUsers) {
+      await sendNotification({
+        recipient: admin._id,
+        recipientRole: 'admin',
+        type: 'APPLICATION_SUBMITTED',
+        title: 'New Application Submitted',
+        message: `Application ${evaluation.applicationNumber} has been submitted by ${evaluation.applicantName}.`,
+        entityType: 'Evaluation',
+        entityId: evaluation._id.toString(),
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Application submitted successfully',
+      data: evaluation,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/evaluations/:id/assign (Admin assigns inspector)
+export async function assignInspector(req, res, next) {
+  try {
+    const { id } = req.params;
+    const { inspectorId, officerName } = req.body;
+
+    const evaluation = await Evaluation.findById(id);
+    if (!evaluation) {
+      return res.status(404).json({ success: false, error: 'Application not found' });
+    }
+
+    let inspector = null;
+    if (inspectorId && mongoose.Types.ObjectId.isValid(inspectorId)) {
+      inspector = await User.findById(inspectorId);
+    }
+
+    evaluation.assignedInspectorId = inspector ? inspector._id : (mongoose.Types.ObjectId.isValid(inspectorId) ? inspectorId : null);
+    evaluation.assignedOfficer = officerName || inspector?.name || 'Er. Assigned Metrologist';
+    evaluation.status = 'UNDER_EVALUATION';
+
+    evaluation.auditTrail.push({
+      action: 'EVALUATION_ASSIGNED',
+      performedBy: req.user?.name || req.user?.email || 'Admin',
+      role: req.user?.role || 'admin',
+      details: `Assigned to inspector: ${evaluation.assignedOfficer}`,
+    });
+
+    await evaluation.save();
+
+    await logAudit({
+      user: req.user,
+      action: 'EVALUATION_ASSIGNED',
+      entity: 'Evaluation',
+      entityId: evaluation._id,
+      details: { assignedOfficer: evaluation.assignedOfficer, inspectorId },
+      req,
+    });
+
+    // Notify Inspector
+    if (inspector) {
+      await sendNotification({
+        recipient: inspector._id,
+        recipientRole: 'inspector',
+        type: 'EVALUATION_ASSIGNED',
+        title: 'New Evaluation Assignment',
+        message: `You have been assigned to evaluate NAWI application ${evaluation.applicationNumber}.`,
+        entityType: 'Evaluation',
+        entityId: evaluation._id.toString(),
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Inspector assigned successfully',
+      data: evaluation,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /api/evaluations/:id/compliance (Get Real OIML Compliance Breakdown & canComplete)
+export async function getComplianceStatus(req, res, next) {
+  try {
+    const { id } = req.params;
+    const evaluation = await Evaluation.findById(id).populate('instrumentId');
+
+    if (!evaluation) {
+      return res.status(404).json({ success: false, error: 'Evaluation not found' });
+    }
+
+    const compliance = calculateEvaluationVerdict({
+      instrument: evaluation.instrumentId,
+      tests: evaluation.tests || [],
+      evaluationType: evaluation.evaluationType || 'typeApproval',
+    });
+
+    const canComplete = compliance.missingCount === 0 && compliance.incompleteCount === 0;
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        ...compliance,
+        canComplete,
+        evaluationStatus: evaluation.status,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/evaluations/:id/complete (Inspector completes testing and submits for authority review)
+export async function completeEvaluation(req, res, next) {
+  try {
+    const { id } = req.params;
+    const { remarks } = req.body;
+
+    const evaluation = await Evaluation.findById(id).populate('instrumentId');
+    if (!evaluation) {
+      return res.status(404).json({ success: false, error: 'Evaluation not found' });
+    }
+
+    // Verify compliance
+    const compliance = calculateEvaluationVerdict({
+      instrument: evaluation.instrumentId,
+      tests: evaluation.tests || [],
+      evaluationType: evaluation.evaluationType || 'typeApproval',
+    });
+
+    if (compliance.missingCount > 0 || compliance.incompleteCount > 0) {
+      return res.status(400).json({
+        success: false,
+        error: `Cannot complete evaluation: ${compliance.missingCount} required tests missing and ${compliance.incompleteCount} incomplete.`,
+        data: compliance,
+        canComplete: false,
+      });
+    }
+
+    evaluation.overallVerdict = compliance.overallVerdict;
+    evaluation.status = 'PENDING_REVIEW';
+    evaluation.evaluatorRemarks = remarks || evaluation.evaluatorRemarks || 'All mandatory OIML R76 test routines completed.';
+    evaluation.auditTrail.push({
+      action: 'EVALUATION_COMPLETED',
+      performedBy: req.user?.name || req.user?.email || 'Inspector',
+      role: req.user?.role || 'inspector',
+      details: `Evaluation completed with overall verdict: ${compliance.overallVerdict}`,
+    });
+
+    await evaluation.save();
+
+    await logAudit({
+      user: req.user,
+      action: 'EVALUATION_COMPLETED',
+      entity: 'Evaluation',
+      entityId: evaluation._id,
+      details: { overallVerdict: compliance.overallVerdict },
+      req,
+    });
+
+    // Notify Approving Authorities
+    const authorities = await User.find({ role: { $in: ['approving_authority', 'reviewer'] } });
+    for (const auth of authorities) {
+      await sendNotification({
+        recipient: auth._id,
+        recipientRole: 'approving_authority',
+        type: 'EVALUATION_COMPLETED',
+        title: 'Evaluation Ready for Review',
+        message: `Application ${evaluation.applicationNumber} has completed testing (Verdict: ${compliance.overallVerdict}) and awaits review.`,
+        entityType: 'Evaluation',
+        entityId: evaluation._id.toString(),
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Evaluation completed and submitted for Authority review',
+      data: evaluation,
+      compliance,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/evaluations/:id/approve (Approving Authority approves application)
+export async function approveApplication(req, res, next) {
+  try {
+    const { id } = req.params;
+    const { remarks } = req.body;
+
+    const evaluation = await Evaluation.findById(id).populate('instrumentId');
+    if (!evaluation) {
+      return res.status(404).json({ success: false, error: 'Evaluation not found' });
+    }
+
+    if (evaluation.overallVerdict === 'FAIL') {
+      return res.status(400).json({
+        success: false,
+        error: 'Cannot approve an application with FAIL overall verdict',
+      });
+    }
+
+    const year = new Date().getFullYear();
+    const rand = Math.floor(1000 + Math.random() * 9000);
+    const reportNum = `IND-LM-${year}-${rand}`;
+
+    evaluation.status = 'APPROVED';
+    evaluation.reviewDecision = 'APPROVED';
+    evaluation.reviewedBy = req.user?.name || req.user?.email || 'Approving Authority';
+    evaluation.reviewedAt = new Date();
+    evaluation.reviewerRemarks = remarks || 'Model complies with OIML R76 standards. Pattern approval granted.';
+    evaluation.reportNumber = reportNum;
+    evaluation.reportFiles = evaluation.reportFiles || {};
+    evaluation.reportFiles.reportNumber = reportNum;
+
+    evaluation.auditTrail.push({
+      action: 'APPLICATION_APPROVED',
+      performedBy: evaluation.reviewedBy,
+      role: req.user?.role || 'approving_authority',
+      details: `Application approved. Certificate ${reportNum} issued.`,
+    });
+
+    await evaluation.save();
+
+    await logAudit({
+      user: req.user,
+      action: 'APPLICATION_APPROVED',
+      entity: 'Evaluation',
+      entityId: evaluation._id,
+      details: { reportNumber: reportNum },
+      req,
+    });
+
+    // Notify Manufacturer
+    if (evaluation.createdBy) {
+      await sendNotification({
+        recipient: evaluation.createdBy,
+        recipientRole: 'manufacturer',
+        type: 'APPLICATION_APPROVED',
+        title: 'Application APPROVED',
+        message: `Congratulations! Your NAWI application ${evaluation.applicationNumber} has been APPROVED under Certificate ${reportNum}.`,
+        entityType: 'Evaluation',
+        entityId: evaluation._id.toString(),
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Application approved and certificate issued successfully',
+      data: evaluation,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/evaluations/:id/reject (Approving Authority rejects application)
+export async function rejectApplication(req, res, next) {
+  try {
+    const { id } = req.params;
+    const { remarks } = req.body;
+
+    if (!remarks || !remarks.trim()) {
+      return res.status(400).json({
+        success: false,
+        error: 'Remarks are mandatory when rejecting an application',
+      });
+    }
+
+    const evaluation = await Evaluation.findById(id);
+    if (!evaluation) {
+      return res.status(404).json({ success: false, error: 'Evaluation not found' });
+    }
+
+    evaluation.status = 'REJECTED';
+    evaluation.reviewDecision = 'REJECTED';
+    evaluation.reviewedBy = req.user?.name || req.user?.email || 'Approving Authority';
+    evaluation.reviewedAt = new Date();
+    evaluation.reviewerRemarks = remarks.trim();
+
+    evaluation.auditTrail.push({
+      action: 'APPLICATION_REJECTED',
+      performedBy: evaluation.reviewedBy,
+      role: req.user?.role || 'approving_authority',
+      details: `Application rejected. Reason: ${remarks.trim()}`,
+    });
+
+    await evaluation.save();
+
+    await logAudit({
+      user: req.user,
+      action: 'APPLICATION_REJECTED',
+      entity: 'Evaluation',
+      entityId: evaluation._id,
+      details: { remarks: remarks.trim() },
+      req,
+    });
+
+    if (evaluation.createdBy) {
+      await sendNotification({
+        recipient: evaluation.createdBy,
+        recipientRole: 'manufacturer',
+        type: 'APPLICATION_REJECTED',
+        title: 'Application REJECTED',
+        message: `Your NAWI application ${evaluation.applicationNumber} was REJECTED. Reason: ${remarks.trim()}`,
+        entityType: 'Evaluation',
+        entityId: evaluation._id.toString(),
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Application rejected successfully',
+      data: evaluation,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/evaluations/:id/request-correction (Request Correction from Manufacturer)
+export async function requestCorrection(req, res, next) {
+  try {
+    const { id } = req.params;
+    const { notes, remarks } = req.body;
+    const noteText = notes || remarks;
+
+    if (!noteText || !noteText.trim()) {
+      return res.status(400).json({
+        success: false,
+        error: 'Correction notes/remarks are mandatory when requesting corrections',
+      });
+    }
+
+    const evaluation = await Evaluation.findById(id);
+    if (!evaluation) {
+      return res.status(404).json({ success: false, error: 'Evaluation not found' });
+    }
+
+    evaluation.status = 'CORRECTION_REQUIRED';
+    evaluation.reviewDecision = 'CORRECTION_REQUIRED';
+    evaluation.correctionNotes = noteText.trim();
+    evaluation.reviewedBy = req.user?.name || req.user?.email || 'Approving Authority';
+    evaluation.reviewedAt = new Date();
+
+    evaluation.auditTrail.push({
+      action: 'CORRECTION_REQUESTED',
+      performedBy: evaluation.reviewedBy,
+      role: req.user?.role || 'approving_authority',
+      details: `Correction requested: ${noteText.trim()}`,
+    });
+
+    await evaluation.save();
+
+    await logAudit({
+      user: req.user,
+      action: 'CORRECTION_REQUESTED',
+      entity: 'Evaluation',
+      entityId: evaluation._id,
+      details: { correctionNotes: noteText.trim() },
+      req,
+    });
+
+    if (evaluation.createdBy) {
+      await sendNotification({
+        recipient: evaluation.createdBy,
+        recipientRole: 'manufacturer',
+        type: 'CORRECTION_REQUESTED',
+        title: 'Correction Required for Application',
+        message: `Correction requested on ${evaluation.applicationNumber}: ${noteText.trim()}`,
+        entityType: 'Evaluation',
+        entityId: evaluation._id.toString(),
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Correction requested successfully',
+      data: evaluation,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/evaluations/:id/correction-response (Manufacturer responds to correction)
+export async function submitCorrectionResponse(req, res, next) {
+  try {
+    const { id } = req.params;
+    const { response, remarks } = req.body;
+    const respText = response || remarks;
+
+    const evaluation = await Evaluation.findById(id);
+    if (!evaluation) {
+      return res.status(404).json({ success: false, error: 'Evaluation not found' });
+    }
+
+    evaluation.correctionResponse = respText || 'Corrections addressed by applicant';
+    evaluation.status = 'SUBMITTED';
+
+    evaluation.auditTrail.push({
+      action: 'CORRECTION_SUBMITTED',
+      performedBy: req.user?.name || req.user?.email || 'Manufacturer',
+      role: req.user?.role || 'manufacturer',
+      details: `Correction response: ${respText}`,
+    });
+
+    await evaluation.save();
+
+    await logAudit({
+      user: req.user,
+      action: 'CORRECTION_SUBMITTED',
+      entity: 'Evaluation',
+      entityId: evaluation._id,
+      details: { correctionResponse: respText },
+      req,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Correction response submitted successfully',
+      data: evaluation,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// PUT /api/evaluations/:id (General Update)
 export async function updateEvaluation(req, res, next) {
   try {
     const { id } = req.params;
@@ -148,7 +695,6 @@ export async function updateEvaluation(req, res, next) {
       });
     }
 
-    // Prevent overwriting tests array directly via PUT (use calculation routes instead)
     delete updates.tests;
 
     const evaluation = await Evaluation.findByIdAndUpdate(
@@ -177,7 +723,7 @@ export async function updateEvaluation(req, res, next) {
   }
 }
 
-// DELETE /api/evaluations/:id
+// DELETE /api/evaluations/:id (Admin delete)
 export async function deleteEvaluation(req, res, next) {
   try {
     const { id } = req.params;
@@ -196,6 +742,14 @@ export async function deleteEvaluation(req, res, next) {
         error: `Evaluation with ID '${id}' not found`,
       });
     }
+
+    await logAudit({
+      user: req.user,
+      action: 'APPLICATION_DELETED',
+      entity: 'Evaluation',
+      entityId: id,
+      req,
+    });
 
     return res.status(200).json({
       success: true,

@@ -3,16 +3,20 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
+import path from 'path';
+
 import manufacturerRoutes from './routes/manufacturerRoutes.js';
 import instrumentRoutes from './routes/instrumentRoutes.js';
 import calculationRoutes from './routes/calculationRoutes.js';
 import evaluationRoutes from './routes/evaluationRoutes.js';
 import authRoutes from './routes/authRoutes.js';
+import userRoutes from './routes/userRoutes.js';
+import dashboardRoutes from './routes/dashboardRoutes.js';
+import auditLogRoutes from './routes/auditLogRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
 import attachmentRoutes from './routes/attachmentRoutes.js';
 import ruleConfigRoutes from './routes/ruleConfigRoutes.js';
 import errorHandler from './middleware/errorHandler.js';
-
-import path from 'path';
 
 const app = express();
 
@@ -29,10 +33,10 @@ if (process.env.NODE_ENV !== 'test') {
   app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 }
 
-// 3. Rate Limiting (100 requests per 15 mins)
+// 3. Rate Limiting (500 requests per 15 mins)
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 200,
+  max: 500,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -50,14 +54,14 @@ const allowedOrigins = process.env.ALLOWED_ORIGINS
 app.use(
   cors({
     origin: allowedOrigins,
-    methods: ['GET', 'POST', 'PUT', 'DELETE'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-user-role'],
   })
 );
 
-// 5. Body Parsing (5mb for attachments/photos)
-app.use(express.json({ limit: '5mb' }));
-app.use(express.urlencoded({ extended: true, limit: '5mb' }));
+// 5. Body Parsing (10mb for attachments/photos)
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // 6. Static File Serving for Generated Reports & Uploads
 const reportsDir = path.resolve(process.cwd(), 'uploads', 'reports');
@@ -67,14 +71,19 @@ app.use('/uploads', express.static(uploadsDir));
 
 // 7. API Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/audit-logs', auditLogRoutes);
+app.use('/api/notifications', notificationRoutes);
 app.use('/api/manufacturers', manufacturerRoutes);
 app.use('/api/instruments', instrumentRoutes);
 app.use('/api/evaluations', evaluationRoutes);
+app.use('/api/applications', evaluationRoutes); // Alias for clarity
 app.use('/api/compliance', ruleConfigRoutes);
 app.use('/api', attachmentRoutes);
 app.use('/api', calculationRoutes);
 
-// 7. Health Check Endpoint
+// 8. Health Check Endpoint
 app.get('/health', (req, res) => {
   res.status(200).json({
     status: 'OK',
@@ -84,12 +93,12 @@ app.get('/health', (req, res) => {
   });
 });
 
-// 8. 404 Handler
+// 9. 404 Handler
 app.use((req, res) => {
   res.status(404).json({ success: false, error: 'Route not found' });
 });
 
-// 9. Central Error Handling Middleware
+// 10. Central Error Handling Middleware
 app.use(errorHandler);
 
 export default app;

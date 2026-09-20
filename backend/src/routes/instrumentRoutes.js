@@ -2,6 +2,7 @@ import express from 'express';
 import {
   createInstrument,
   getInstruments,
+  getMyInstruments,
   getInstrumentById,
   updateInstrument,
   deleteInstrument,
@@ -12,13 +13,14 @@ const router = express.Router();
 
 router.use(authenticate);
 
+router.get('/my', authorize('manufacturer', 'applicant', 'admin'), getMyInstruments);
 router.route('/')
-  .post(authorize('admin', 'reviewer', 'engineer'), createInstrument)
-  .get(authorize('admin', 'reviewer', 'engineer'), getInstruments);
+  .post(authorize('admin', 'manufacturer', 'applicant'), createInstrument)
+  .get(getInstruments);
 
 router.route('/:id')
-  .get(authorize('admin', 'reviewer', 'engineer'), getInstrumentById)
-  .put(authorize('admin', 'engineer'), updateInstrument)
-  .delete(authorize('admin'), deleteInstrument);
+  .get(getInstrumentById)
+  .put(authorize('admin', 'manufacturer', 'applicant'), updateInstrument)
+  .delete(authorize('admin', 'manufacturer', 'applicant'), deleteInstrument);
 
 export default router;

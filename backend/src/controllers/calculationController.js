@@ -8,6 +8,7 @@ import { determineApplicableTests } from '../services/compliance/applicabilityEn
 import { calculateTestCompliance } from '../services/compliance/calculationEngine.js';
 import { calculateEvaluationVerdict } from '../services/compliance/evaluationVerdictEngine.js';
 import { getAllRules, getRule, DEFAULT_OIML_RULES } from '../services/compliance/ruleConfig.js';
+import { logAudit } from '../utils/auditLogger.js';
 
 /**
  * Calculation Controller
@@ -18,12 +19,13 @@ import { getAllRules, getRule, DEFAULT_OIML_RULES } from '../services/compliance
 export async function calculateTestForEvaluation(req, res, next) {
   try {
     const { evaluationId, testType } = req.params;
-    const { observations, operator, persist = false } = req.body;
+    const observations = req.body.observations || req.body.testData;
+    const { operator, persist = true } = req.body;
 
     if (!observations) {
       return res.status(400).json({
         success: false,
-        error: 'observations object is required in request body',
+        error: 'observations or testData object is required in request body',
       });
     }
 
@@ -72,8 +74,8 @@ export async function calculateTestForEvaluation(req, res, next) {
       calculatedAt: result.calculatedAt || new Date().toISOString(),
     };
 
-    // Optionally persist into evaluation.tests (Member 3 interface)
-    if (persist) {
+    // Persist into evaluation.tests
+    if (persist !== false) {
       const existingIndex = evaluation.tests.findIndex((t) => t.testType === testType);
       const testEntry = {
         testType,
@@ -84,7 +86,7 @@ export async function calculateTestForEvaluation(req, res, next) {
         ruleId: result.ruleId,
         oimlReference: result.oimlReference,
         ruleVersion: result.ruleVersion,
-        operator: operator || req.user?.id || 'Unknown',
+        operator: operator || req.user?.name || req.user?.email || 'Inspector',
         performedAt: new Date(),
       };
 
@@ -94,7 +96,23 @@ export async function calculateTestForEvaluation(req, res, next) {
         evaluation.tests.push(testEntry);
       }
 
+      evaluation.auditTrail.push({
+        action: 'TEST_RECORDED',
+        performedBy: req.user?.name || req.user?.email || 'Inspector',
+        role: req.user?.role || 'inspector',
+        details: `Recorded test ${testType} with verdict ${result.verdict}`,
+      });
+
       await evaluation.save();
+
+      await logAudit({
+        user: req.user,
+        action: 'TEST_SUBMITTED',
+        entity: 'Evaluation',
+        entityId: evaluation._id,
+        details: { testType, verdict: result.verdict },
+        req,
+      });
     }
 
     return res.status(200).json({
@@ -109,12 +127,13 @@ export async function calculateTestForEvaluation(req, res, next) {
 // POST /api/compliance/calculate
 export async function calculateStandaloneTest(req, res, next) {
   try {
-    const { testType, instrument, instrumentId, observations, mode = 'initial', evaluationType } = req.body;
+    const { testType, instrument, instrumentId, observations, testData, mode = 'initial', evaluationType } = req.body;
+    const obs = observations || testData;
 
     if (!testType) {
       return res.status(400).json({ success: false, error: 'testType is required' });
     }
-    if (!observations) {
+    if (!obs) {
       return res.status(400).json({ success: false, error: 'observations object is required' });
     }
 
@@ -130,43 +149,15 @@ export async function calculateStandaloneTest(req, res, next) {
     }
 
     if (!targetInstrument) {
-      return res.status(400).json({
-        success: false,
-        error: 'Either instrument object or instrumentId is required',
-      });
+      return res.status(400).json({ success: false, error: 'Valid instrument or instrumentId is required' });
     }
 
     const result = await calculateTestCompliance({
       testType,
       instrument: targetInstrument,
-      observations,
+      observations: obs,
       mode,
       evaluationType,
-    });
-
-    return res.status(200).json({
-      success: true,
-      data: {
-        ...result,
-        calculatedAt: result.calculatedAt || new Date().toISOString(),
-      },
-    });
-  } catch (err) {
-    next(err);
-  }
-}
-
-// POST /api/compliance/calculate-mpe
-export async function calculateMPEEndpoint(req, res, next) {
-  try {
-    const { accuracyClass, load, e, mode = 'initial', multiIntervalRanges } = req.body;
-
-    const result = await calculateMPE({
-      accuracyClass,
-      load,
-      e,
-      mode,
-      multiIntervalRanges,
     });
 
     return res.status(200).json({
@@ -178,31 +169,47 @@ export async function calculateMPEEndpoint(req, res, next) {
   }
 }
 
-// POST /api/compliance/classify
-export async function classifyInstrumentEndpoint(req, res, next) {
+// POST /api/compliance/calculate-mpe
+export async function calculateMPEEndpoint(req, res, next) {
   try {
-    let instrument = req.body.instrument;
-    const instrumentId = req.body.instrumentId;
+    const { load, accuracyClass, verificationScaleInterval, e, mode = 'initial' } = req.body;
+    const effE = verificationScaleInterval !== undefined ? verificationScaleInterval : e;
 
-    if (!instrument && instrumentId) {
-      if (!mongoose.Types.ObjectId.isValid(instrumentId)) {
-        return res.status(400).json({ success: false, error: `Invalid instrumentId: ${instrumentId}` });
-      }
-      instrument = await Instrument.findById(instrumentId).lean();
-      if (!instrument) {
-        return res.status(404).json({ success: false, error: `Instrument not found: ${instrumentId}` });
-      }
-    }
-
-    if (!instrument) {
+    if (load === undefined || !accuracyClass || effE === undefined) {
       return res.status(400).json({
         success: false,
-        error: 'instrument configuration or instrumentId is required',
+        error: 'Missing required parameters: load, accuracyClass, and verificationScaleInterval (or e) are required',
       });
     }
 
-    const classification = await classifyInstrument(instrument);
+    const mpeResult = await calculateMPE({
+      load: Number(load),
+      accuracyClass: String(accuracyClass).toUpperCase(),
+      e: Number(effE),
+      mode,
+    });
 
+    return res.status(200).json({
+      success: true,
+      data: mpeResult,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/compliance/classify
+export async function classifyInstrumentEndpoint(req, res, next) {
+  try {
+    const instrument = req.body;
+    if (!instrument || !instrument.maxCapacity || !instrument.verificationScaleInterval) {
+      return res.status(400).json({
+        success: false,
+        error: 'maxCapacity and verificationScaleInterval are required to classify instrument',
+      });
+    }
+
+    const classification = classifyInstrument(instrument);
     return res.status(200).json({
       success: true,
       data: classification,
@@ -215,29 +222,24 @@ export async function classifyInstrumentEndpoint(req, res, next) {
 // POST /api/compliance/test-applicability
 export async function testApplicabilityEndpoint(req, res, next) {
   try {
-    let instrument = req.body.instrument;
-    const instrumentId = req.body.instrumentId;
-    const evaluationType = req.body.evaluationType || 'typeApproval';
+    const { instrumentId, instrument, evaluationType = 'typeApproval' } = req.body;
 
-    if (!instrument && instrumentId) {
+    let targetInstrument = instrument;
+    if (!targetInstrument && instrumentId) {
       if (!mongoose.Types.ObjectId.isValid(instrumentId)) {
         return res.status(400).json({ success: false, error: `Invalid instrumentId: ${instrumentId}` });
       }
-      instrument = await Instrument.findById(instrumentId).lean();
-      if (!instrument) {
-        return res.status(404).json({ success: false, error: `Instrument not found: ${instrumentId}` });
+      targetInstrument = await Instrument.findById(instrumentId).lean();
+      if (!targetInstrument) {
+        return res.status(404).json({ success: false, error: `Instrument with ID '${instrumentId}' not found` });
       }
     }
 
-    if (!instrument) {
-      return res.status(400).json({
-        success: false,
-        error: 'instrument configuration or instrumentId is required',
-      });
+    if (!targetInstrument) {
+      return res.status(400).json({ success: false, error: 'Valid instrument or instrumentId is required' });
     }
 
-    const applicability = determineApplicableTests(instrument, evaluationType);
-
+    const applicability = determineApplicableTests(targetInstrument, evaluationType);
     return res.status(200).json({
       success: true,
       data: applicability,
@@ -258,36 +260,37 @@ export async function calculateEvaluationOverallVerdictEndpoint(req, res, next) 
 
     const evaluation = await Evaluation.findById(evaluationId).populate('instrumentId');
     if (!evaluation) {
-      return res.status(404).json({
-        success: false,
-        error: `Evaluation with ID '${evaluationId}' not found`,
-      });
+      return res.status(404).json({ success: false, error: `Evaluation not found: ${evaluationId}` });
     }
 
     const verdictResult = calculateEvaluationVerdict({
       instrument: evaluation.instrumentId,
       tests: evaluation.tests || [],
-      evaluationType: evaluation.evaluationType,
+      evaluationType: evaluation.evaluationType || 'typeApproval',
     });
 
-    // Update evaluation document
+    // Update evaluation verdict in DB
     evaluation.overallVerdict = verdictResult.overallVerdict;
-    evaluation.status = verdictResult.overallVerdict;
     await evaluation.save();
 
     return res.status(200).json({
       success: true,
-      data: verdictResult,
+      data: {
+        ...verdictResult,
+        evaluationId,
+      },
     });
   } catch (err) {
     next(err);
   }
 }
 
-// GET /api/compliance/rules (Member 6 Admin RuleConfig Editor)
+// GET /api/compliance/rules
 export async function listRules(req, res, next) {
   try {
-    const rules = await getAllRules();
+    const { testType } = req.query;
+    const filter = testType ? { testType } : {};
+    const rules = await RuleConfig.find(filter).sort({ ruleId: 1 });
     return res.status(200).json({
       success: true,
       count: rules.length,
@@ -298,25 +301,29 @@ export async function listRules(req, res, next) {
   }
 }
 
-// PUT /api/compliance/rules/:ruleId (Member 6 Admin RuleConfig Editor)
+// PUT /api/compliance/rules/:ruleId
 export async function updateRule(req, res, next) {
   try {
     const { ruleId } = req.params;
     const updates = req.body;
 
-    // Disallow modifying ruleId
-    delete updates.ruleId;
-
-    let rule = await RuleConfig.findOneAndUpdate(
-      { ruleId: ruleId.toUpperCase() },
+    const updated = await RuleConfig.findOneAndUpdate(
+      { ruleId },
       { $set: updates },
-      { new: true, upsert: true, runValidators: true }
+      { new: true, runValidators: true }
     );
+
+    if (!updated) {
+      return res.status(404).json({
+        success: false,
+        error: `Rule with ID '${ruleId}' not found`,
+      });
+    }
 
     return res.status(200).json({
       success: true,
-      message: `Rule ${ruleId.toUpperCase()} updated successfully`,
-      data: rule,
+      message: 'Rule updated successfully',
+      data: updated,
     });
   } catch (err) {
     next(err);

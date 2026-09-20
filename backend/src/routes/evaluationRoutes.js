@@ -6,6 +6,14 @@ import {
   getEvaluationById,
   updateEvaluation,
   deleteEvaluation,
+  submitApplication,
+  assignInspector,
+  getComplianceStatus,
+  completeEvaluation,
+  approveApplication,
+  rejectApplication,
+  requestCorrection,
+  submitCorrectionResponse,
 } from '../controllers/evaluationController.js';
 import {
   generateReport,
@@ -32,48 +40,50 @@ const router = express.Router();
 
 router.use(authenticate);
 
-// 1. Report Endpoints (Member 4)
-router
-  .route('/:id/generate-report')
-  .post(authorize(['admin', 'reviewer', 'engineer']), generateReport);
+// 1. Workflow State Transition Routes
+router.post('/:id/submit', authorize('manufacturer', 'applicant', 'admin'), submitApplication);
+router.post('/:id/assign', authorize('admin'), assignInspector);
+router.get('/:id/compliance', getComplianceStatus);
+router.post('/:id/complete', authorize('inspector', 'engineer', 'admin'), completeEvaluation);
+router.post('/:id/approve', authorize('approving_authority', 'reviewer', 'admin'), approveApplication);
+router.post('/:id/reject', authorize('approving_authority', 'reviewer', 'admin'), rejectApplication);
+router.post('/:id/request-correction', authorize('approving_authority', 'reviewer', 'admin'), requestCorrection);
+router.post('/:id/correction-response', authorize('manufacturer', 'applicant', 'admin'), submitCorrectionResponse);
 
-router
-  .route('/:id/report/pdf')
+// 2. Report Endpoints
+router.route('/:id/generate-report')
+  .post(authorize('admin', 'approving_authority', 'reviewer', 'inspector', 'engineer'), generateReport);
+
+router.route('/:id/report/pdf')
   .get(downloadPdfReport);
 
-router
-  .route('/:id/report/docx')
+router.route('/:id/report/docx')
   .get(downloadDocxReport);
 
-router
-  .route('/:id/report/data')
-  .get(authorize(['admin', 'reviewer', 'engineer']), getReportData);
+router.route('/:id/report/data')
+  .get(getReportData);
 
-router
-  .route('/:id/sign-report')
-  .post(authorize(['admin', 'reviewer']), signReport);
+router.route('/:id/sign-report')
+  .post(authorize('admin', 'approving_authority', 'reviewer'), signReport);
 
-// 2. Member 6 File Attachment Endpoints
-router
-  .route('/:evaluationId/attachments')
-  .post(authorize(['admin', 'reviewer', 'engineer']), upload.single('file'), (req, res, next) => {
+// 3. File Attachment Endpoints
+router.route('/:evaluationId/attachments')
+  .post(upload.single('file'), (req, res, next) => {
     if (req.file) {
       return uploadAttachment(req, res, next);
     }
     return addAttachment(req, res, next);
   })
-  .get(authorize(['admin', 'reviewer', 'engineer']), getAttachmentsByEvaluation);
+  .get(getAttachmentsByEvaluation);
 
-// 3. Evaluation Core CRUD Endpoints
-router
-  .route('/')
-  .post(authorize(['admin', 'reviewer', 'engineer']), createEvaluation)
-  .get(authorize(['admin', 'reviewer', 'engineer']), getEvaluations);
+// 4. Evaluation Core CRUD Endpoints
+router.route('/')
+  .post(createEvaluation)
+  .get(getEvaluations);
 
-router
-  .route('/:id')
-  .get(authorize(['admin', 'reviewer', 'engineer']), getEvaluationById)
-  .put(authorize(['admin', 'reviewer', 'engineer']), updateEvaluation)
-  .delete(authorize(['admin']), deleteEvaluation);
+router.route('/:id')
+  .get(getEvaluationById)
+  .put(updateEvaluation)
+  .delete(authorize('admin'), deleteEvaluation);
 
 export default router;

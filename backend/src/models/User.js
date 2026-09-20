@@ -3,8 +3,11 @@ import bcrypt from 'bcryptjs';
 
 /**
  * User Schema
- * Owned exclusively by Member 6 for authentication & role-based access control.
- * Allowed roles: 'admin', 'reviewer', 'engineer'
+ * Roles:
+ * - 'admin'
+ * - 'manufacturer' (alias: 'applicant')
+ * - 'inspector' (alias: 'engineer', 'evaluator', 'officer')
+ * - 'approving_authority' (alias: 'reviewer', 'authority')
  */
 const userSchema = new mongoose.Schema(
   {
@@ -24,10 +27,18 @@ const userSchema = new mongoose.Schema(
     role: {
       type: String,
       enum: {
-        values: ['admin', 'reviewer', 'engineer'],
-        message: 'Role must be one of: admin, reviewer, engineer',
+        values: [
+          'admin',
+          'manufacturer',
+          'inspector',
+          'approving_authority',
+          'reviewer',
+          'engineer',
+          'applicant',
+        ],
+        message: 'Invalid role specified',
       },
-      default: 'engineer',
+      default: 'inspector',
       required: true,
     },
     name: {
@@ -44,6 +55,20 @@ const userSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: '',
+    },
+    phone: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
+    manufacturerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Manufacturer',
+      default: null,
     },
   },
   {

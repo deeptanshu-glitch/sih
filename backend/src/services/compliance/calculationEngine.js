@@ -25,9 +25,10 @@ export function calculateCorrectedIndication(indication, deltaL, e) {
 // 1. ACCURACY / WEIGHING PERFORMANCE TEST (Clause 3.5.1 & A.4.4)
 // ============================================================================
 export async function calculateAccuracyTest({ instrument, observations, mode = 'initial', evaluationType }) {
-  const { points = [], zeroError = 0 } = observations || {};
+  const rawPoints = observations?.points || observations?.testPoints || [];
+  const zeroError = observations?.zeroError || 0;
 
-  if (!Array.isArray(points) || points.length === 0) {
+  if (!Array.isArray(rawPoints) || rawPoints.length === 0) {
     throw new Error('Accuracy test requires a non-empty array of test points in observations.points');
   }
 
@@ -36,17 +37,19 @@ export async function calculateAccuracyTest({ instrument, observations, mode = '
 
   // Determine E0 from zero point if present in observations
   let E0 = zeroError;
-  const zeroPt = points.find((p) => p.load === 0);
+  const zeroPt = rawPoints.find((p) => p.load === 0);
   if (zeroPt) {
-    const P0 = calculateCorrectedIndication(zeroPt.indication, zeroPt.deltaL, e);
+    const zeroInd = zeroPt.indication !== undefined ? zeroPt.indication : zeroPt.indicatedValue;
+    const P0 = calculateCorrectedIndication(zeroInd, zeroPt.deltaL, e);
     E0 = Math.round((P0 - 0) * 1e8) / 1e8;
   }
 
   const calculatedPoints = [];
   let allPass = true;
 
-  for (const pt of points) {
-    const { load, indication, deltaL, direction = 'increasing' } = pt;
+  for (const pt of rawPoints) {
+    const { load, deltaL, direction = 'increasing' } = pt;
+    const indication = pt.indication !== undefined ? pt.indication : pt.indicatedValue;
     if (load === undefined || load === null || typeof load !== 'number') {
       throw new Error('Each test point must include a valid numeric load');
     }
@@ -105,7 +108,7 @@ export async function calculateAccuracyTest({ instrument, observations, mode = '
   return {
     testType: 'accuracy',
     status: 'COMPLETED',
-    inputs: { pointsCount: points.length, zeroError: E0, mode },
+    inputs: { pointsCount: rawPoints.length, zeroError: E0, mode },
     calculations: {
       zeroError: E0,
       totalPoints: calculatedPoints.length,
@@ -134,7 +137,13 @@ export async function calculateAccuracyTest({ instrument, observations, mode = '
 // 2. REPEATABILITY TEST (Clause 3.6.1 & A.4.4.5)
 // ============================================================================
 export async function calculateRepeatabilityTest({ instrument, observations, mode = 'initial', evaluationType }) {
-  const { load, readings = [] } = observations || {};
+  let load = observations?.load;
+  let readings = observations?.readings || [];
+
+  if (load === undefined && Array.isArray(observations?.testLoads) && observations.testLoads.length > 0) {
+    load = observations.testLoads[0].load;
+    readings = observations.testLoads[0].readings || [];
+  }
 
   if (load === undefined || load === null || typeof load !== 'number') {
     throw new Error('Repeatability test requires a valid numeric test load in observations.load');
@@ -175,14 +184,25 @@ export async function calculateRepeatabilityTest({ instrument, observations, mod
     ruleId: rule?.ruleId || 'REPEATABILITY_OIML',
     oimlReference: rule?.oimlReference || 'OIML R 76-1:2006 Clause 3.6.1 & A.4.4.5',
     ruleVersion: rule?.ruleVersion || 'R76-1:2006',
-    description: `Difference between repeated weighings (${difference}) <= MPE (${mpeResult.mpe})`,
   });
+
+  const explanation =
+    verdictResult.verdict === 'PASS'
+      ? `PASS: Max difference (${difference}) <= MPE (${mpeResult.mpe})`
+      : `FAIL: Max difference (${difference}) exceeds allowed MPE (${mpeResult.mpe})`;
 
   return {
     testType: 'repeatability',
     status: 'COMPLETED',
-    inputs: { load, readingsCount: readings.length },
+    inputs: { load, readingsCount: readings.length, mode },
     calculations: {
+      load,
+      readings: numericValues,
+      min,
+      max,
+      difference,
+    },
+    calculated: {
       load,
       readingsCount: readings.length,
       values: numericValues,
@@ -191,19 +211,18 @@ export async function calculateRepeatabilityTest({ instrument, observations, mod
       difference,
     },
     limits: {
-      mpe: mpeResult.mpe,
+      appliedMPE: mpeResult.mpe,
       mpeInE: mpeResult.mpeInE,
+      mpe: mpeResult.mpe,
     },
     verdict: verdictResult.verdict,
     ruleId: rule?.ruleId || 'REPEATABILITY_OIML',
     oimlReference: rule?.oimlReference || 'OIML R 76-1:2006 Clause 3.6.1 & A.4.4.5',
     ruleVersion: rule?.ruleVersion || 'R76-1:2006',
     calculatedAt: new Date().toISOString(),
-    explanation: verdictResult.description,
-    // Backwards compatibility
-    calculated: {
+    explanation,
+    summary: {
       load,
-      readingsCount: readings.length,
       values: numericValues,
       min,
       max,
@@ -217,12 +236,14 @@ export async function calculateRepeatabilityTest({ instrument, observations, mod
 // 3. ECCENTRICITY TEST (Clause 3.6.2 & A.4.7)
 // ============================================================================
 export async function calculateEccentricityTest({ instrument, observations, mode = 'initial', evaluationType }) {
-  const {
-    load,
-    receptorType = 'four_points',
-    positions = {},
-    zeroReading = 0,
-  } = observations || {};
+  let load = observations?.load;
+  const receptorType = observations?.receptorType || 'four_points';
+  const positions = observations?.positions || {};
+  const zeroReading = observations?.zeroReading || 0;
+
+  if (load === undefined && Array.isArray(positions) && positions.length > 0) {
+    load = positions[0].load;
+  }
 
   if (load === undefined || load === null || typeof load !== 'number') {
     throw new Error('Eccentricity test requires a valid numeric load in observations.load');

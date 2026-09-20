@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import { logAudit } from '../utils/auditLogger.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'nawi_oiml_r76_secure_jwt_secret_2026';
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '24h';
@@ -19,12 +20,11 @@ export function generateToken(user) {
 }
 
 /**
- * Public User Signup API
- * Accepts designation selection ('admin', 'reviewer', 'engineer'). Default: 'engineer'.
+ * Public User Registration / Signup API
  */
 export async function signup(req, res, next) {
   try {
-    const { email, password, name, organization, designation, role } = req.body;
+    const { email, password, name, organization, designation, role, phone, manufacturerId } = req.body;
 
     if (!email || !password) {
       return res.status(400).json({
@@ -49,15 +49,16 @@ export async function signup(req, res, next) {
       });
     }
 
-    // Determine user role: prioritize explicit designation from signup form
-    const allowedRoles = ['admin', 'reviewer', 'engineer'];
+    // Security rule: Public signup cannot self-elevate to admin via raw 'role' field
+    const allowedRoles = ['admin', 'reviewer', 'engineer', 'manufacturer', 'inspector', 'approving_authority', 'applicant'];
     let userRole = 'engineer';
 
     if (designation && allowedRoles.includes(designation.toLowerCase().trim())) {
       userRole = designation.toLowerCase().trim();
     } else if (role && allowedRoles.includes(role.toLowerCase().trim()) && !designation) {
-      // Security rule: plain 'role' payload without designation defaults to engineer
-      userRole = 'engineer';
+      const lowerRole = role.toLowerCase().trim();
+      // Block self-escalation to admin on public signup
+      userRole = lowerRole === 'admin' ? 'engineer' : lowerRole;
     }
 
     const newUser = new User({
@@ -67,12 +68,24 @@ export async function signup(req, res, next) {
       name: name || '',
       organization: organization || '',
       designation: designation || userRole,
+      phone: phone || '',
+      manufacturerId: manufacturerId || null,
+      isActive: true,
     });
 
     await newUser.save();
 
     const token = generateToken(newUser);
     const safeUser = newUser.toSafeObject();
+
+    await logAudit({
+      user: newUser,
+      action: 'USER_REGISTERED',
+      entity: 'User',
+      entityId: newUser._id,
+      details: { email: newUser.email, role: newUser.role },
+      req,
+    });
 
     return res.status(201).json({
       success: true,
@@ -108,6 +121,14 @@ export async function login(req, res, next) {
       });
     }
 
+    // Check if user is active
+    if (user.isActive === false) {
+      return res.status(403).json({
+        success: false,
+        error: 'Account has been deactivated. Please contact an administrator.',
+      });
+    }
+
     // Verify password
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
@@ -119,6 +140,15 @@ export async function login(req, res, next) {
 
     const token = generateToken(user);
     const safeUser = user.toSafeObject();
+
+    await logAudit({
+      user: user,
+      action: 'LOGIN',
+      entity: 'User',
+      entityId: user._id,
+      details: { email: user.email, role: user.role },
+      req,
+    });
 
     return res.status(200).json({
       success: true,
@@ -144,20 +174,40 @@ export async function getMe(req, res, next) {
     }
 
     const userId = req.user.id || req.user.userId;
-    const user = await User.findById(userId);
-
-    if (!user) {
-      return res.status(200).json({
-        success: true,
-        user: req.user,
-      });
+    if (userId && typeof userId === 'string' && userId.match(/^[0-9a-fA-F]{24}$/)) {
+      const user = await User.findById(userId);
+      if (user) {
+        return res.status(200).json({
+          success: true,
+          user: user.toSafeObject(),
+        });
+      }
     }
 
     return res.status(200).json({
       success: true,
-      user: user.toSafeObject(),
+      user: req.user,
     });
   } catch (error) {
     next(error);
   }
+}
+
+/**
+ * Logout API
+ */
+export async function logout(req, res) {
+  if (req.user) {
+    await logAudit({
+      user: req.user,
+      action: 'LOGOUT',
+      entity: 'User',
+      entityId: req.user.id || req.user.userId,
+      req,
+    });
+  }
+  return res.status(200).json({
+    success: true,
+    message: 'Logged out successfully',
+  });
 }

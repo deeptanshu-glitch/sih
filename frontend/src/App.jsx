@@ -1,20 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import AppHeader from './components/layout/AppHeader';
-import RoleSidebar from './components/layout/RoleSidebar';
+import GovUtilityBar from './components/layout/GovUtilityBar';
+import GovMainHeader from './components/layout/GovMainHeader';
+import TricolorBar from './components/layout/TricolorBar';
+import HorizontalNavbar from './components/layout/HorizontalNavbar';
+
 import ReportViewerModal from './components/ReportViewerModal';
 import InstrumentDetailsModal from './components/common/InstrumentDetailsModal';
 import LoginPage from './components/auth/LoginPage';
 import SignupPage from './components/auth/SignupPage';
-import AttachmentManager from './components/common/AttachmentManager';
+import InstrumentRegistry from './components/common/InstrumentRegistry';
 
-// Applicant Module Components
+// Role Views
 import ApplicantDashboard from './components/applicant/ApplicantDashboard';
 import CreateApplicationModal from './components/applicant/CreateApplicationModal';
 import ApplicationTracker from './components/applicant/ApplicationTracker';
 import CorrectionResponseModal from './components/applicant/CorrectionResponseModal';
 
-// Evaluator Module Components
 import EvaluatorDashboard from './components/evaluator/EvaluatorDashboard';
 import EvaluationQueue from './components/evaluator/EvaluationQueue';
 import TestNavigationSidebar from './components/TestNavigationSidebar';
@@ -36,24 +38,21 @@ import TiltTestForm from './components/forms/TiltTestForm';
 import PowerSupplyTestForm from './components/forms/PowerSupplyTestForm';
 import SpanStabilityTestForm from './components/forms/SpanStabilityTestForm';
 
-// Reviewer Module Components
 import ReviewerDashboard from './components/reviewer/ReviewerDashboard';
 import ReviewQueue from './components/reviewer/ReviewQueue';
 import ReviewDecisionScreen from './components/reviewer/ReviewDecisionScreen';
 
-// Administrator Module Components
 import AdminDashboard from './components/admin/AdminDashboard';
 import UserManagement from './components/admin/UserManagement';
 import RuleConfigStudio from './components/admin/RuleConfigStudio';
 import AuditLogsViewer from './components/admin/AuditLogsViewer';
-import SystemMonitoring from './components/admin/SystemMonitoring';
 
-// API Services
 import { 
   fetchApplications, 
   calculateAndPersistTest, 
   fetchTestApplicability,
-  SEED_APPLICATIONS 
+  fetchEvaluationById,
+  completeEvaluation
 } from './services/api';
 
 import { 
@@ -62,32 +61,32 @@ import {
   Stamp, 
   ShieldAlert, 
   ArrowLeft, 
-  User, 
-  ShieldCheck, 
   CheckCircle2, 
   Scale,
-  Eye,
-  AlertCircle
+  Award,
+  ChevronRight,
+  HelpCircle,
+  FileText
 } from 'lucide-react';
 
 function MainAppContent() {
-  const { currentRole, currentUser, isAuthenticated } = useAuth();
-  const [authScreen, setAuthScreen] = useState(null); // null, 'login', 'signup'
+  const { currentRole, currentUser, isAuthenticated, logout } = useAuth();
+  const [authScreen, setAuthScreen] = useState('login'); // 'login' | 'signup'
 
-  // Application database / state
-  const [applications, setApplications] = useState(SEED_APPLICATIONS);
   const [activeTab, setActiveTab] = useState('dashboard');
-  
-  // Modals & Active Workflows
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+  const [applications, setApplications] = useState([]);
+
+  // Modals & Active State
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isCorrectionModalOpen, setIsCorrectionModalOpen] = useState(false);
   const [selectedCorrectionApp, setSelectedCorrectionApp] = useState(null);
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [selectedDetailsApp, setSelectedDetailsApp] = useState(null);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
-  const [activeReportSession, setActiveReportSession] = useState(null);
+  const [activeReportApp, setActiveReportApp] = useState(null);
 
-  // Reviewer active application
+  // Reviewer active screen
   const [selectedReviewApp, setSelectedReviewApp] = useState(null);
 
   // Evaluator active testing session
@@ -103,838 +102,654 @@ function MainAppContent() {
     setActiveEvaluationSession(null);
   }, [currentRole]);
 
-  // Load backend applications if online
-  useEffect(() => {
-    async function loadData() {
-      try {
-        const apps = await fetchApplications();
-        if (Array.isArray(apps) && apps.length > 0) {
-          setApplications(apps);
-        }
-      } catch (e) {
-        // Preserves seed dataset
-      }
+  // Load backend applications
+  const loadApplications = async () => {
+    try {
+      const data = await fetchApplications();
+      setApplications(data || []);
+    } catch (err) {
+      console.error('Failed to fetch applications:', err);
     }
-    loadData();
-  }, []);
-
-  // Compute live counts for sidebar badges
-  const counts = {
-    totalApplications: applications.length,
-    draft: applications.filter((a) => a.status === 'DRAFT').length,
-    submitted: applications.filter((a) => a.status === 'SUBMITTED').length,
-    underEvaluation: applications.filter((a) => a.status === 'UNDER_EVALUATION' || a.status === 'IN_PROGRESS').length,
-    pendingReview: applications.filter((a) => a.status === 'UNDER_REVIEW').length,
-    underReview: applications.filter((a) => a.status === 'UNDER_REVIEW').length,
-    approved: applications.filter((a) => a.status === 'APPROVED' || a.status === 'PASS').length,
-    rejected: applications.filter((a) => a.status === 'REJECTED' || a.status === 'FAIL').length,
-    corrections: applications.filter((a) => a.status === 'CORRECTION_REQUIRED').length,
-    assigned: applications.length,
-    pending: applications.filter((a) => a.status === 'SUBMITTED' || a.status === 'DRAFT').length,
-    inProgress: applications.filter((a) => a.status === 'UNDER_EVALUATION' || a.status === 'IN_PROGRESS').length,
-    completed: applications.filter((a) => a.status === 'UNDER_REVIEW' || a.status === 'APPROVED' || a.status === 'PASS').length,
-    totalUsers: 4,
   };
 
-  // Open Details Modal Handler
+  useEffect(() => {
+    if (isAuthenticated) {
+      loadApplications();
+    }
+  }, [isAuthenticated, currentRole]);
+
+  const handleOpenReport = (app) => {
+    setActiveReportApp(app);
+    setIsReportModalOpen(true);
+  };
+
+  const handleOpenCorrectionModal = (app) => {
+    setSelectedCorrectionApp(app);
+    setIsCorrectionModalOpen(true);
+  };
+
   const handleOpenDetailsModal = (app) => {
     setSelectedDetailsApp(app);
     setIsDetailsModalOpen(true);
   };
 
-  // 1. APPLICANT ACTIONS
-  const handleSaveDraft = (formData) => {
-    const newDraft = {
-      id: `APP-2026-00${applications.length + 1}`,
-      applicationId: `APP-2026-00${applications.length + 1}`,
-      _id: `eval-draft-${Date.now()}`,
-      status: 'DRAFT',
-      overallVerdict: null,
-      modelName: formData.modelName,
-      manufacturerName: formData.manufacturerName,
-      licenseNumber: formData.licenseNumber,
-      applicantEmail: formData.applicantEmail,
-      evaluationType: formData.evaluationType,
-      createdAt: new Date().toISOString(),
-      instrument: {
-        id: `inst-draft-${Date.now()}`,
-        modelName: formData.modelName,
-        accuracyClass: formData.accuracyClass,
-        maxCapacity: parseFloat(formData.maxCapacity),
-        minCapacity: parseFloat(formData.minCapacity),
-        verificationScaleInterval: parseFloat(formData.verificationScaleInterval),
-        scaleInterval: parseFloat(formData.scaleInterval),
-        indicationType: formData.indicationType,
-        powerSource: formData.powerSource,
-        manufacturerId: {
-          name: formData.manufacturerName,
-          licenseNumber: formData.licenseNumber,
-        },
-      },
-      tests: [],
-      notes: formData.notes,
-    };
-    setApplications((prev) => [newDraft, ...prev]);
-  };
-
-  const handleSubmitApplication = (formData) => {
-    const newSubmission = {
-      id: `APP-2026-00${applications.length + 1}`,
-      applicationId: `APP-2026-00${applications.length + 1}`,
-      _id: `eval-sub-${Date.now()}`,
-      status: 'SUBMITTED',
-      overallVerdict: null,
-      modelName: formData.modelName,
-      manufacturerName: formData.manufacturerName,
-      licenseNumber: formData.licenseNumber,
-      applicantEmail: formData.applicantEmail,
-      evaluationType: formData.evaluationType,
-      assignedOfficer: 'Er. Sunita Verma',
-      createdAt: new Date().toISOString(),
-      instrument: {
-        id: `inst-sub-${Date.now()}`,
-        modelName: formData.modelName,
-        accuracyClass: formData.accuracyClass,
-        maxCapacity: parseFloat(formData.maxCapacity),
-        minCapacity: parseFloat(formData.minCapacity),
-        verificationScaleInterval: parseFloat(formData.verificationScaleInterval),
-        scaleInterval: parseFloat(formData.scaleInterval),
-        indicationType: formData.indicationType,
-        powerSource: formData.powerSource,
-        manufacturerId: {
-          name: formData.manufacturerName,
-          licenseNumber: formData.licenseNumber,
-        },
-      },
-      tests: [],
-      notes: formData.notes,
-    };
-    setApplications((prev) => [newSubmission, ...prev]);
-    setActiveTab('submitted_applications');
-  };
-
-  const handleSendCorrectionResponse = (appId, responseNotes) => {
-    setApplications((prev) =>
-      prev.map((app) => {
-        if (app.id === appId || app._id === appId) {
-          return {
-            ...app,
-            status: 'UNDER_EVALUATION',
-            correctionResponse: responseNotes,
-          };
-        }
-        return app;
-      })
-    );
-  };
-
-  // 2. EVALUATOR ACTIONS
   const handleStartEvaluation = async (app) => {
-    const inst = app.instrument || app;
-    const applicability = await fetchTestApplicability(
-      inst.id || inst._id,
-      app.evaluationType || 'pattern_approval',
-      inst
-    );
-
-    const initialResults = {};
-    if (Array.isArray(app.tests)) {
-      app.tests.forEach((t) => {
-        initialResults[t.testType] = t;
-      });
+    try {
+      const fullApp = await fetchEvaluationById(app.id || app._id);
+      setActiveEvaluationSession(fullApp || app);
+      setActiveTab('testing');
+      setActiveTestId('accuracy');
+      setIsSummaryActive(false);
+      // Populate existing test results
+      if (fullApp && Array.isArray(fullApp.tests)) {
+        const resultsMap = {};
+        fullApp.tests.forEach((t) => {
+          resultsMap[t.testType] = t;
+        });
+        setTestResults(resultsMap);
+      }
+    } catch (e) {
+      setActiveEvaluationSession(app);
+      setActiveTab('testing');
     }
-
-    setActiveEvaluationSession({
-      session: app,
-      instrument: inst,
-      applicability,
-      operator: currentUser.name || 'Er. Sunita Verma',
-    });
-    setTestResults(initialResults);
-    setIsSummaryActive(false);
-
-    // Pick first applicable test
-    const firstApplicable = applicability?.tests?.find((t) => t.applicable);
-    setActiveTestId(firstApplicable ? firstApplicable.testType : 'accuracy');
-    setActiveTab('testing_workspace');
   };
 
-  const handleSubmitEvaluatorTest = async (testType, observations) => {
+  const handleOpenReviewScreen = async (app) => {
+    try {
+      const fullApp = await fetchEvaluationById(app.id || app._id);
+      setSelectedReviewApp(fullApp || app);
+    } catch (e) {
+      setSelectedReviewApp(app);
+    }
+  };
+
+  const handleCalculateTest = async (testType, observations) => {
     if (!activeEvaluationSession) return;
-    const evalId = activeEvaluationSession.session?.id || activeEvaluationSession.session?._id;
-    const operator = activeEvaluationSession.operator || currentUser.name;
-
-    const result = await calculateAndPersistTest(
-      evalId,
-      testType,
-      observations,
-      operator
-    );
-
-    // Update local state results
-    setTestResults((prev) => {
-      const updated = { ...prev, [testType]: result };
-      return updated;
-    });
-
-    // Also update applications master list
-    setApplications((prev) =>
-      prev.map((app) => {
-        if (app.id === evalId || app._id === evalId) {
-          const currentTests = Array.isArray(app.tests) ? [...app.tests] : [];
-          const idx = currentTests.findIndex((t) => t.testType === testType);
-          const newEntry = {
-            testType,
-            observations,
-            calculated: result.calculated,
-            appliedMPE: result.appliedMPE,
-            verdict: result.verdict,
-            ruleId: result.ruleId,
-            oimlReference: result.oimlReference,
-            ruleVersion: result.ruleVersion,
-            operator,
-            performedAt: new Date(),
-          };
-          if (idx >= 0) currentTests[idx] = newEntry;
-          else currentTests.push(newEntry);
-
-          return {
-            ...app,
-            status: 'IN_PROGRESS',
-            tests: currentTests,
-          };
-        }
-        return app;
-      })
-    );
-
-    return result;
-  };
-
-  const handleEvaluatorSubmitForReview = (evalId, remarks) => {
-    setApplications((prev) =>
-      prev.map((app) => {
-        if (app.id === evalId || app._id === evalId) {
-          return {
-            ...app,
-            status: 'UNDER_REVIEW',
-            overallVerdict: 'PASS',
-            evaluatorRemarks: remarks || 'All 14 statutory tests verified under OIML R-76 tolerances.',
-          };
-        }
-        return app;
-      })
-    );
-    setActiveEvaluationSession(null);
-    setActiveTab('dashboard');
-  };
-
-  const handleEvaluatorRequestCorrection = (app) => {
-    const notes = prompt('Enter correction instructions for manufacturer:');
-    if (!notes) return;
-
-    setApplications((prev) =>
-      prev.map((a) => {
-        if (a.id === app.id || a._id === app.id) {
-          return {
-            ...a,
-            status: 'CORRECTION_REQUIRED',
-            correctionNotes: notes,
-          };
-        }
-        return a;
-      })
-    );
-  };
-
-  // 3. REVIEWER ACTIONS
-  const handleReviewDecision = ({ applicationId, decision, remarks, reviewedBy, reviewedAt }) => {
-    setApplications((prev) =>
-      prev.map((app) => {
-        if (app.id === applicationId || app._id === applicationId || app.applicationId === applicationId) {
-          return {
-            ...app,
-            status: decision,
-            reviewDecision: decision,
-            reviewerRemarks: remarks,
-            reviewedBy,
-            reviewedAt,
-            correctionNotes: decision === 'CORRECTION_REQUIRED' ? remarks : app.correctionNotes,
-          };
-        }
-        return app;
-      })
-    );
-    setSelectedReviewApp(null);
-    setActiveTab('dashboard');
-  };
-
-  // Report Modal Opener Helper
-  const handleOpenReport = (app) => {
-    const target = app || applications[0];
-    const inst = target.instrument || target;
-
-    const sessionData = {
-      session: target,
-      instrument: inst,
-      applicability: {
-        totalTests: 14,
-        applicableCount: 14,
-        tests: [
-          { testType: 'accuracy', name: 'Weighing Performance Test', applicable: true },
-          { testType: 'repeatability', name: 'Repeatability Test', applicable: true },
-          { testType: 'eccentricity', name: 'Eccentricity Test', applicable: true },
-          { testType: 'discrimination', name: 'Discrimination Test', applicable: true },
-          { testType: 'warm_up', name: 'Warm-up Test', applicable: true },
-        ],
-      },
-      operator: target.assignedOfficer || 'Er. Sunita Verma',
-    };
-
-    const results = {};
-    if (Array.isArray(target.tests)) {
-      target.tests.forEach((t) => {
-        results[t.testType] = t;
-      });
-    }
-
-    setActiveReportSession({ sessionData, results });
-    setIsReportModalOpen(true);
-  };
-
-  // Render 14 active test form in evaluator workspace
-  const renderActiveTestForm = () => {
-    if (!activeEvaluationSession) return null;
-
-    const commonProps = {
-      instrument: activeEvaluationSession.instrument,
-      evaluationId: activeEvaluationSession.session?.id || activeEvaluationSession.session?._id,
-      operator: activeEvaluationSession.operator,
-      onSubmitTest: handleSubmitEvaluatorTest,
-      persistedResult: testResults[activeTestId],
-    };
-
-    switch (activeTestId) {
-      case 'accuracy':
-        return <AccuracyTestForm {...commonProps} />;
-      case 'repeatability':
-        return <RepeatabilityTestForm {...commonProps} />;
-      case 'eccentricity':
-        return <EccentricityTestForm {...commonProps} />;
-      case 'discrimination':
-        return <DiscriminationTestForm {...commonProps} />;
-      case 'warm_up':
-        return <WarmupTestForm {...commonProps} />;
-      case 'zero_setting':
-        return <ZeroSettingTestForm {...commonProps} />;
-      case 'tare':
-        return <TareTestForm {...commonProps} />;
-      case 'creep':
-        return <CreepTestForm {...commonProps} />;
-      case 'zero_return':
-        return <ZeroReturnTestForm {...commonProps} />;
-      case 'temperature':
-        return <TemperatureTestForm {...commonProps} />;
-      case 'temperature_effect_zero':
-        return <TemperatureEffectZeroForm {...commonProps} />;
-      case 'tilt':
-        return <TiltTestForm {...commonProps} />;
-      case 'power_supply':
-        return <PowerSupplyTestForm {...commonProps} />;
-      case 'span_stability':
-        return <SpanStabilityTestForm {...commonProps} />;
-      default:
-        return <AccuracyTestForm {...commonProps} />;
+    const evalId = activeEvaluationSession.id || activeEvaluationSession._id;
+    try {
+      const result = await calculateAndPersistTest(evalId, testType, observations, currentUser?.name || 'Inspector');
+      setTestResults((prev) => ({
+        ...prev,
+        [testType]: result,
+      }));
+      return result;
+    } catch (err) {
+      alert(err.message || 'Test calculation failed');
+      throw err;
     }
   };
 
-  // Render Profile View for any role
-  const renderProfileView = () => (
-    <div className="max-w-2xl mx-auto rounded-md border border-[#D9E0EA] bg-white p-6 shadow-xs space-y-5">
-      <div className="flex items-center gap-4 border-b border-[#D9E0EA] pb-4">
-        <div className="w-12 h-12 rounded bg-[#0B3A82] text-white font-bold text-lg flex items-center justify-center">
-          {currentUser.avatar}
-        </div>
+  const handleCompleteEvaluation = async (remarks) => {
+    if (!activeEvaluationSession) return;
+    const evalId = activeEvaluationSession.id || activeEvaluationSession._id;
+    try {
+      await completeEvaluation(evalId, remarks);
+      alert('Evaluation completed successfully and forwarded to Approving Authority.');
+      setActiveEvaluationSession(null);
+      setActiveTab('dashboard');
+      loadApplications();
+    } catch (err) {
+      alert(err.message || 'Cannot complete evaluation');
+    }
+  };
+
+  // If not authenticated, render Login / Signup screens
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-[#F0F4F8] flex flex-col justify-between font-sans">
         <div>
-          <h3 className="text-base font-bold text-[#172033]">{currentUser.name}</h3>
-          <p className="text-xs text-[#0B3A82] font-semibold">{currentUser.roleTitle}</p>
-          <p className="text-xs text-[#667085]">{currentUser.organization}</p>
+          <GovUtilityBar />
+          <GovMainHeader isMobileNavOpen={false} setIsMobileNavOpen={() => {}} onOpenReport={() => {}} />
+          <TricolorBar />
         </div>
-      </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-        <div className="p-3 rounded bg-[#F5F7FA] border border-[#D9E0EA]">
-          <span className="text-[#667085] block mb-1">Official Email:</span>
-          <span className="font-mono text-[#0B3A82] font-bold">{currentUser.email}</span>
-        </div>
-        <div className="p-3 rounded bg-[#F5F7FA] border border-[#D9E0EA]">
-          <span className="text-[#667085] block mb-1">Designation:</span>
-          <span className="text-[#172033] font-bold">{currentUser.designation || currentUser.roleTitle}</span>
-        </div>
-        {currentUser.licenseNumber && (
-          <div className="p-3 rounded bg-[#F5F7FA] border border-[#D9E0EA]">
-            <span className="text-[#667085] block mb-1">Metrology License Number:</span>
-            <span className="font-mono text-[#0B3A82] font-bold">{currentUser.licenseNumber}</span>
+        <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 py-8 flex items-center justify-center">
+          {authScreen === 'signup' ? (
+            <SignupPage onSwitchToLogin={() => setAuthScreen('login')} />
+          ) : (
+            <LoginPage onSwitchToSignup={() => setAuthScreen('signup')} />
+          )}
+        </main>
+
+        <footer className="bg-[#002244] text-white border-t border-blue-900 py-6 text-xs select-none">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 text-center space-y-2">
+            <p className="font-semibold text-blue-200">
+              National Metrology Model Approval Portal • Directorate of Legal Metrology, Government of India
+            </p>
+            <p className="text-[11px] text-slate-400">
+              Compliant with Guidelines for Indian Government Websites (GIGW 3.0) & OIML International Recommendations
+            </p>
           </div>
-        )}
-        <div className="p-3 rounded bg-[#F5F7FA] border border-[#D9E0EA]">
-          <span className="text-[#667085] block mb-1">Access Authorization:</span>
-          <span className="text-[#0B3A82] font-semibold">OIML R-76-1:2006 System Role</span>
-        </div>
+        </footer>
       </div>
+    );
+  }
 
-      <div className="p-3.5 rounded bg-[#EAF2FF] border border-[#BED7FB] text-xs text-[#0B3A82] flex items-center gap-2.5">
-        <ShieldCheck className="w-5 h-5 text-[#0B3A82] shrink-0" />
-        <span>Single Sign-On (SSO) authenticated via National Metrology e-Governance Gateway.</span>
-      </div>
-    </div>
-  );
-
-  // Dynamic View Renderer based on active role and activeTab
-  const renderRoleContent = () => {
-    // 1. APPLICANT ROLE VIEWS
-    if (currentRole === 'applicant') {
-      if (activeTab === 'create_application') {
-        return (
-          <div className="py-8 text-center">
-            <button
-              onClick={() => setIsCreateModalOpen(true)}
-              className="px-5 py-2.5 rounded bg-[#0B3A82] text-white text-xs font-bold shadow-xs hover:bg-[#082A5E]"
-            >
-              Open Application Creator Form
-            </button>
-          </div>
-        );
-      }
-      if (activeTab === 'my_applications') {
-        return (
-          <ApplicationTracker
-            applications={applications}
-            onOpenReport={handleOpenReport}
-            onOpenCorrectionModal={(app) => {
-              setSelectedCorrectionApp(app);
-              setIsCorrectionModalOpen(true);
-            }}
-            onOpenDetailsModal={handleOpenDetailsModal}
-          />
-        );
-      }
-      if (activeTab === 'submitted_applications') {
-        return (
-          <ApplicationTracker
-            applications={applications}
-            filterStatus="SUBMITTED"
-            onOpenReport={handleOpenReport}
-            onOpenCorrectionModal={(app) => {
-              setSelectedCorrectionApp(app);
-              setIsCorrectionModalOpen(true);
-            }}
-            onOpenDetailsModal={handleOpenDetailsModal}
-          />
-        );
-      }
-      if (activeTab === 'corrections') {
-        return (
-          <ApplicationTracker
-            applications={applications}
-            filterStatus="CORRECTION_REQUIRED"
-            onOpenReport={handleOpenReport}
-            onOpenCorrectionModal={(app) => {
-              setSelectedCorrectionApp(app);
-              setIsCorrectionModalOpen(true);
-            }}
-            onOpenDetailsModal={handleOpenDetailsModal}
-          />
-        );
-      }
-      if (activeTab === 'reports') {
-        return (
-          <ApplicationTracker
-            applications={applications}
-            filterStatus="APPROVED"
-            onOpenReport={handleOpenReport}
-            onOpenCorrectionModal={(app) => {
-              setSelectedCorrectionApp(app);
-              setIsCorrectionModalOpen(true);
-            }}
-            onOpenDetailsModal={handleOpenDetailsModal}
-          />
-        );
-      }
-      if (activeTab === 'profile') {
-        return renderProfileView();
-      }
+  // Active testing bench view for inspector
+  const renderTestingBench = () => {
+    if (!activeEvaluationSession) {
       return (
-        <ApplicantDashboard
-          applications={applications}
-          onOpenCreateModal={() => setIsCreateModalOpen(true)}
-          onOpenReport={handleOpenReport}
-          onOpenCorrectionModal={(app) => {
-            setSelectedCorrectionApp(app);
-            setIsCorrectionModalOpen(true);
-          }}
-          onOpenDetailsModal={handleOpenDetailsModal}
-          onSelectTab={setActiveTab}
-        />
+        <div className="rounded-lg border border-slate-200 bg-white p-8 text-center shadow-xs">
+          <FlaskConical className="w-12 h-12 text-[#003366] mx-auto mb-3" />
+          <h3 className="text-base font-bold text-slate-900">No Evaluation Session Selected</h3>
+          <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+            Please navigate to "Assigned Evaluations" tab and click "Launch OIML Test Bench" on an assigned instrument.
+          </p>
+          <button
+            onClick={() => setActiveTab('assigned')}
+            className="mt-4 px-4 py-2 bg-[#003366] text-white rounded-md text-xs font-bold hover:bg-[#002244] cursor-pointer"
+          >
+            Go to Assigned Queue
+          </button>
+        </div>
       );
     }
 
-    // 2. EVALUATOR / ENGINEER ROLE VIEWS
-    if (currentRole === 'evaluator' || currentRole === 'engineer') {
-      if (activeTab === 'testing_workspace' && activeEvaluationSession) {
-        return (
-          <div className="flex-1 flex -m-6 h-[calc(100vh-100px)]">
+    const inst = activeEvaluationSession.instrumentId || activeEvaluationSession.instrument || {};
+
+    return (
+      <div className="space-y-4">
+        {/* Session Top Banner */}
+        <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-[#003366]">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-[#003366] uppercase tracking-wider font-mono">
+                {activeEvaluationSession.applicationNumber || 'EVALUATION BENCH'}
+              </span>
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200 uppercase">
+                Testing in Progress
+              </span>
+            </div>
+            <h3 className="text-base font-bold text-slate-900 mt-0.5">
+              {inst.modelName || 'Electronic Non-Automatic Weighing Instrument'}
+            </h3>
+            <p className="text-xs text-slate-500">
+              Accuracy Class {inst.accuracyClass || 'III'} • Max {inst.maxCapacity || 15000}{inst.unit || 'g'} • Verification Interval e = {inst.verificationScaleInterval || 5}{inst.unit || 'g'}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setIsSummaryActive(true)}
+              className="px-3 py-2 rounded bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer flex items-center gap-1.5 shadow-xs"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>Verify Compliance & Complete</span>
+            </button>
+            <button
+              onClick={() => setActiveEvaluationSession(null)}
+              className="px-3 py-2 rounded border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
+            >
+              Exit Bench
+            </button>
+          </div>
+        </div>
+
+        {/* Test Navigation + Active Form Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+          <div className="lg:col-span-1">
             <TestNavigationSidebar
               activeTestId={activeTestId}
               onSelectTest={(id) => {
                 setActiveTestId(id);
                 setIsSummaryActive(false);
               }}
-              applicability={activeEvaluationSession.applicability}
-              testResults={testResults}
-              onOpenSummary={() => setIsSummaryActive(true)}
+              onSelectSummary={() => setIsSummaryActive(true)}
               isSummaryActive={isSummaryActive}
+              testResults={testResults}
             />
-
-            <main className="flex-1 p-6 overflow-y-auto bg-[#F5F7FA]">
-              <div className="mb-4 flex items-center justify-between border-b border-[#D9E0EA] pb-3 bg-white p-3 rounded-md shadow-xs">
-                <button
-                  onClick={() => {
-                    setActiveEvaluationSession(null);
-                    setActiveTab('dashboard');
-                  }}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B3A82] hover:text-[#082A5E]"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                  <span>Exit Testing Suite & Return to Queue</span>
-                </button>
-
-                <div className="flex items-center gap-3">
-                  <button
-                    onClick={() => handleEvaluatorSubmitForReview(activeEvaluationSession.session?.id, 'OIML Testing Completed by Officer.')}
-                    className="px-4 py-1.5 rounded bg-[#16803C] hover:bg-[#126630] text-white text-xs font-bold shadow-xs"
-                  >
-                    Submit Completed Evaluation for Review
-                  </button>
-                </div>
-              </div>
-
-              {isSummaryActive ? (
-                <OverallVerdictSummary
-                  evaluationSession={activeEvaluationSession}
-                  testResults={testResults}
-                  applicability={activeEvaluationSession.applicability}
-                  onProceedToReport={() => handleOpenReport(activeEvaluationSession.session)}
-                  onSelectTest={(id) => {
-                    setActiveTestId(id);
-                    setIsSummaryActive(false);
-                  }}
-                />
-              ) : (
-                renderActiveTestForm()
-              )}
-            </main>
           </div>
-        );
-      }
 
-      if (activeTab === 'assigned_applications') {
-        return (
-          <EvaluationQueue
-            applications={applications}
-            onStartEvaluation={handleStartEvaluation}
-            onRequestCorrection={handleEvaluatorRequestCorrection}
-            onSubmitForReview={handleEvaluatorSubmitForReview}
-            onOpenReport={handleOpenReport}
-            onOpenDetailsModal={handleOpenDetailsModal}
-          />
-        );
-      }
-
-      if (activeTab === 'pending_evaluations') {
-        return (
-          <EvaluationQueue
-            applications={applications}
-            filterType="PENDING"
-            onStartEvaluation={handleStartEvaluation}
-            onRequestCorrection={handleEvaluatorRequestCorrection}
-            onSubmitForReview={handleEvaluatorSubmitForReview}
-            onOpenReport={handleOpenReport}
-            onOpenDetailsModal={handleOpenDetailsModal}
-          />
-        );
-      }
-
-      if (activeTab === 'in_progress') {
-        return (
-          <EvaluationQueue
-            applications={applications}
-            filterType="IN_PROGRESS"
-            onStartEvaluation={handleStartEvaluation}
-            onRequestCorrection={handleEvaluatorRequestCorrection}
-            onSubmitForReview={handleEvaluatorSubmitForReview}
-            onOpenReport={handleOpenReport}
-            onOpenDetailsModal={handleOpenDetailsModal}
-          />
-        );
-      }
-
-      if (activeTab === 'completed_evaluations') {
-        return (
-          <EvaluationQueue
-            applications={applications}
-            filterType="COMPLETED"
-            onStartEvaluation={handleStartEvaluation}
-            onRequestCorrection={handleEvaluatorRequestCorrection}
-            onSubmitForReview={handleEvaluatorSubmitForReview}
-            onOpenReport={handleOpenReport}
-            onOpenDetailsModal={handleOpenDetailsModal}
-          />
-        );
-      }
-
-      if (activeTab === 'reports') {
-        return (
-          <EvaluationQueue
-            applications={applications}
-            filterType="COMPLETED"
-            onStartEvaluation={handleStartEvaluation}
-            onRequestCorrection={handleEvaluatorRequestCorrection}
-            onSubmitForReview={handleEvaluatorSubmitForReview}
-            onOpenReport={handleOpenReport}
-            onOpenDetailsModal={handleOpenDetailsModal}
-          />
-        );
-      }
-
-      if (activeTab === 'profile') {
-        return renderProfileView();
-      }
-
-      return (
-        <EvaluatorDashboard
-          applications={applications}
-          onStartEvaluation={handleStartEvaluation}
-          onRequestCorrection={handleEvaluatorRequestCorrection}
-          onSubmitForReview={handleEvaluatorSubmitForReview}
-          onOpenReport={handleOpenReport}
-          onOpenDetailsModal={handleOpenDetailsModal}
-          onSelectTab={setActiveTab}
-        />
-      );
-    }
-
-    // 3. REVIEWER ROLE VIEWS
-    if (currentRole === 'reviewer') {
-      if (selectedReviewApp) {
-        return (
-          <ReviewDecisionScreen
-            application={selectedReviewApp}
-            onBack={() => setSelectedReviewApp(null)}
-            onDecision={handleReviewDecision}
-            onOpenReport={handleOpenReport}
-          />
-        );
-      }
-
-      if (activeTab === 'pending_review' || activeTab === 'under_review') {
-        return (
-          <ReviewQueue
-            applications={applications}
-            filterType="PENDING_REVIEW"
-            onOpenReviewScreen={(app) => setSelectedReviewApp(app)}
-            onOpenReport={handleOpenReport}
-            onOpenDetailsModal={handleOpenDetailsModal}
-          />
-        );
-      }
-
-      if (activeTab === 'approved') {
-        return (
-          <ReviewQueue
-            applications={applications}
-            filterType="APPROVED"
-            onOpenReviewScreen={(app) => setSelectedReviewApp(app)}
-            onOpenReport={handleOpenReport}
-            onOpenDetailsModal={handleOpenDetailsModal}
-          />
-        );
-      }
-
-      if (activeTab === 'rejected') {
-        return (
-          <ReviewQueue
-            applications={applications}
-            filterType="REJECTED"
-            onOpenReviewScreen={(app) => setSelectedReviewApp(app)}
-            onOpenReport={handleOpenReport}
-            onOpenDetailsModal={handleOpenDetailsModal}
-          />
-        );
-      }
-
-      if (activeTab === 'reports') {
-        return (
-          <ReviewQueue
-            applications={applications}
-            filterType="APPROVED"
-            onOpenReviewScreen={(app) => setSelectedReviewApp(app)}
-            onOpenReport={handleOpenReport}
-            onOpenDetailsModal={handleOpenDetailsModal}
-          />
-        );
-      }
-
-      if (activeTab === 'audit_history') {
-        return <AuditLogsViewer />;
-      }
-
-      if (activeTab === 'profile') {
-        return renderProfileView();
-      }
-
-      return (
-        <ReviewerDashboard
-          applications={applications}
-          onOpenReviewScreen={(app) => setSelectedReviewApp(app)}
-          onOpenReport={handleOpenReport}
-          onOpenDetailsModal={handleOpenDetailsModal}
-          onSelectTab={setActiveTab}
-        />
-      );
-    }
-
-    // 4. ADMINISTRATOR ROLE VIEWS
-    if (currentRole === 'admin') {
-      if (activeTab === 'applications') {
-        return (
-          <ApplicationTracker
-            applications={applications}
-            onOpenReport={handleOpenReport}
-            onOpenCorrectionModal={(app) => {
-              setSelectedCorrectionApp(app);
-              setIsCorrectionModalOpen(true);
-            }}
-            onOpenDetailsModal={handleOpenDetailsModal}
-          />
-        );
-      }
-
-      if (activeTab === 'users') {
-        return <UserManagement />;
-      }
-
-      if (activeTab === 'evaluations') {
-        return (
-          <EvaluationQueue
-            applications={applications}
-            onStartEvaluation={handleStartEvaluation}
-            onRequestCorrection={handleEvaluatorRequestCorrection}
-            onSubmitForReview={handleEvaluatorSubmitForReview}
-            onOpenReport={handleOpenReport}
-            onOpenDetailsModal={handleOpenDetailsModal}
-          />
-        );
-      }
-
-      if (activeTab === 'rule_configuration') {
-        return <RuleConfigStudio />;
-      }
-
-      if (activeTab === 'audit_logs') {
-        return <AuditLogsViewer />;
-      }
-
-      if (activeTab === 'system_monitoring') {
-        return <SystemMonitoring />;
-      }
-
-      if (activeTab === 'reports') {
-        return (
-          <ApplicationTracker
-            applications={applications}
-            filterStatus="APPROVED"
-            onOpenReport={handleOpenReport}
-            onOpenCorrectionModal={(app) => {}}
-            onOpenDetailsModal={handleOpenDetailsModal}
-          />
-        );
-      }
-
-      if (activeTab === 'profile') {
-        return renderProfileView();
-      }
-
-      return (
-        <AdminDashboard
-          applications={applications}
-          onSelectTab={setActiveTab}
-          onOpenReport={handleOpenReport}
-        />
-      );
-    }
-
-    return null;
+          <div className="lg:col-span-3">
+            {isSummaryActive ? (
+              <OverallVerdictSummary
+                evaluation={activeEvaluationSession}
+                testResults={testResults}
+                onCompleteEvaluation={handleCompleteEvaluation}
+                onOpenReport={() => handleOpenReport(activeEvaluationSession)}
+              />
+            ) : (
+              <div className="bg-white rounded-lg border border-slate-200 shadow-xs p-4">
+                {activeTestId === 'accuracy' && (
+                  <AccuracyTestForm
+                    instrument={inst}
+                    savedResult={testResults['accuracy']}
+                    onCalculate={(obs) => handleCalculateTest('accuracy', obs)}
+                  />
+                )}
+                {activeTestId === 'repeatability' && (
+                  <RepeatabilityTestForm
+                    instrument={inst}
+                    savedResult={testResults['repeatability']}
+                    onCalculate={(obs) => handleCalculateTest('repeatability', obs)}
+                  />
+                )}
+                {activeTestId === 'eccentricity' && (
+                  <EccentricityTestForm
+                    instrument={inst}
+                    savedResult={testResults['eccentricity']}
+                    onCalculate={(obs) => handleCalculateTest('eccentricity', obs)}
+                  />
+                )}
+                {activeTestId === 'discrimination' && (
+                  <DiscriminationTestForm
+                    instrument={inst}
+                    savedResult={testResults['discrimination']}
+                    onCalculate={(obs) => handleCalculateTest('discrimination', obs)}
+                  />
+                )}
+                {activeTestId === 'warm_up' && (
+                  <WarmupTestForm
+                    instrument={inst}
+                    savedResult={testResults['warm_up']}
+                    onCalculate={(obs) => handleCalculateTest('warm_up', obs)}
+                  />
+                )}
+                {activeTestId === 'zero_setting' && (
+                  <ZeroSettingTestForm
+                    instrument={inst}
+                    savedResult={testResults['zero_setting']}
+                    onCalculate={(obs) => handleCalculateTest('zero_setting', obs)}
+                  />
+                )}
+                {activeTestId === 'tare' && (
+                  <TareTestForm
+                    instrument={inst}
+                    savedResult={testResults['tare']}
+                    onCalculate={(obs) => handleCalculateTest('tare', obs)}
+                  />
+                )}
+                {activeTestId === 'creep' && (
+                  <CreepTestForm
+                    instrument={inst}
+                    savedResult={testResults['creep']}
+                    onCalculate={(obs) => handleCalculateTest('creep', obs)}
+                  />
+                )}
+                {activeTestId === 'zero_return' && (
+                  <ZeroReturnTestForm
+                    instrument={inst}
+                    savedResult={testResults['zero_return']}
+                    onCalculate={(obs) => handleCalculateTest('zero_return', obs)}
+                  />
+                )}
+                {activeTestId === 'temperature' && (
+                  <TemperatureTestForm
+                    instrument={inst}
+                    savedResult={testResults['temperature']}
+                    onCalculate={(obs) => handleCalculateTest('temperature', obs)}
+                  />
+                )}
+                {activeTestId === 'temperature_effect_zero' && (
+                  <TemperatureEffectZeroForm
+                    instrument={inst}
+                    savedResult={testResults['temperature_effect_zero']}
+                    onCalculate={(obs) => handleCalculateTest('temperature_effect_zero', obs)}
+                  />
+                )}
+                {activeTestId === 'tilt' && (
+                  <TiltTestForm
+                    instrument={inst}
+                    savedResult={testResults['tilt']}
+                    onCalculate={(obs) => handleCalculateTest('tilt', obs)}
+                  />
+                )}
+                {activeTestId === 'power_supply' && (
+                  <PowerSupplyTestForm
+                    instrument={inst}
+                    savedResult={testResults['power_supply']}
+                    onCalculate={(obs) => handleCalculateTest('power_supply', obs)}
+                  />
+                )}
+                {activeTestId === 'span_stability' && (
+                  <SpanStabilityTestForm
+                    instrument={inst}
+                    savedResult={testResults['span_stability']}
+                    onCalculate={(obs) => handleCalculateTest('span_stability', obs)}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
   };
 
-  if (!isAuthenticated && authScreen === 'signup') {
+  // Authority active review screen
+  if (selectedReviewApp) {
     return (
-      <SignupPage
-        onNavigateToLogin={() => setAuthScreen('login')}
-        onSuccess={() => setAuthScreen('login')}
-      />
-    );
-  }
+      <div className="min-h-screen bg-[#F0F4F8] flex flex-col font-sans">
+        <GovUtilityBar />
+        <GovMainHeader isMobileNavOpen={false} setIsMobileNavOpen={() => {}} onOpenReport={() => {}} />
+        <TricolorBar />
+        <HorizontalNavbar
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          isMobileNavOpen={isMobileNavOpen}
+          setIsMobileNavOpen={setIsMobileNavOpen}
+        />
 
-  if (!isAuthenticated) {
-    return (
-      <LoginPage
-        onNavigateToSignup={() => setAuthScreen('signup')}
-        onSuccess={() => setAuthScreen(null)}
-      />
+        <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-5">
+          <ReviewDecisionScreen
+            application={selectedReviewApp}
+            onBack={() => {
+              setSelectedReviewApp(null);
+              loadApplications();
+            }}
+            onOpenReport={() => handleOpenReport(selectedReviewApp)}
+          />
+        </main>
+      </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] text-[#172033] flex flex-col font-sans selection:bg-[#0B3A82] selection:text-white">
-      {/* Official Government Header with 4-Role Persona Switcher */}
-      <AppHeader
-        onOpenReport={() => handleOpenReport(applications[0])}
-        activeApplication={applications[0]}
+    <div className="min-h-screen bg-[#F0F4F8] flex flex-col font-sans text-slate-800">
+      {/* 1. Government Utility Bar */}
+      <GovUtilityBar />
+
+      {/* 2. Main Government Header */}
+      <GovMainHeader
+        isMobileNavOpen={isMobileNavOpen}
+        setIsMobileNavOpen={setIsMobileNavOpen}
+        onOpenReport={() => handleOpenReport(applications[0] || null)}
       />
 
-      {/* Main Portal Body: RoleSidebar + Active Role Screen Body */}
-      <div className="flex-1 flex">
-        <RoleSidebar
-          activeTab={activeTab}
-          onSelectTab={(tabId) => {
-            if (tabId === 'create_application') {
-              setIsCreateModalOpen(true);
-            } else {
-              setActiveTab(tabId);
-              setSelectedReviewApp(null);
-            }
-          }}
-          counts={counts}
-        />
+      {/* 3. 5px Indian Tricolor Divider */}
+      <TricolorBar />
 
-        <main className="flex-1 p-6 overflow-y-auto max-h-[calc(100vh-80px)]">
-          {renderRoleContent()}
-        </main>
+      {/* 4. Full-Width Horizontal Navbar (Phase 22 requirement) */}
+      <HorizontalNavbar
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        isMobileNavOpen={isMobileNavOpen}
+        setIsMobileNavOpen={setIsMobileNavOpen}
+      />
+
+      {/* 5. Breadcrumb bar */}
+      <div className="bg-slate-100/80 border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-1.5 text-xs text-slate-500">
+        <div className="max-w-7xl mx-auto flex items-center gap-1.5 font-medium">
+          <span className="text-[#003366] font-semibold">Home</span>
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+          <span className="capitalize text-slate-700">{currentRole.replace('_', ' ')}</span>
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+          <span className="text-slate-900 font-bold uppercase tracking-wide">{activeTab.replace('_', ' ')}</span>
+        </div>
       </div>
 
-      {/* Applicant: Create Application Modal (5-Step Wizard) */}
+      {/* 6. Main Content Area */}
+      <main id="main-content" className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-5">
+        {/* ADMIN ROLE VIEWS */}
+        {currentRole === 'admin' && (
+          <>
+            {activeTab === 'dashboard' && (
+              <AdminDashboard
+                onSelectTab={setActiveTab}
+                onOpenReport={handleOpenReport}
+              />
+            )}
+            {activeTab === 'users' && <UserManagement />}
+            {activeTab === 'instruments' && <InstrumentRegistry isManufacturerOnly={false} />}
+            {activeTab === 'applications' && (
+              <AdminDashboard
+                onSelectTab={setActiveTab}
+                onOpenReport={handleOpenReport}
+              />
+            )}
+            {activeTab === 'evaluations' && (
+              <EvaluationQueue
+                applications={applications}
+                onStartEvaluation={handleStartEvaluation}
+                onOpenReport={handleOpenReport}
+                onOpenDetailsModal={handleOpenDetailsModal}
+              />
+            )}
+            {activeTab === 'rules' && <RuleConfigStudio />}
+            {activeTab === 'audit' && <AuditLogsViewer />}
+            {activeTab === 'reports' && (
+              <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-xs">
+                <h2 className="text-base font-bold text-[#003366] mb-4 flex items-center gap-2">
+                  <Award className="w-5 h-5 text-emerald-700" />
+                  National Model Approval Certificate & Report Repository
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {applications.filter((a) => a.status === 'APPROVED' || a.reportNumber).map((app) => (
+                    <div key={app.id || app._id} className="p-4 rounded-lg border border-emerald-200 bg-emerald-50/50 shadow-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-xs font-bold text-emerald-800">{app.reportNumber || 'LM-IND-CERT'}</span>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-200 text-emerald-900 uppercase">APPROVED</span>
+                      </div>
+                      <p className="font-bold text-slate-900 mt-2 text-sm">{app.instrumentId?.modelName || 'Weighing Instrument'}</p>
+                      <p className="text-xs text-slate-500">{app.applicantName || 'Registered Manufacturer'}</p>
+                      <button
+                        onClick={() => handleOpenReport(app)}
+                        className="mt-3 w-full py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5 shadow-xs"
+                      >
+                        <FileText className="w-3.5 h-3.5" /> View Official Certificate
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* MANUFACTURER ROLE VIEWS */}
+        {currentRole === 'manufacturer' && (
+          <>
+            {activeTab === 'dashboard' && (
+              <ApplicantDashboard
+                onOpenCreateModal={() => setIsCreateModalOpen(true)}
+                onOpenReport={handleOpenReport}
+                onOpenCorrectionModal={handleOpenCorrectionModal}
+                onOpenDetailsModal={handleOpenDetailsModal}
+                onSelectTab={setActiveTab}
+              />
+            )}
+            {activeTab === 'my_instruments' && <InstrumentRegistry isManufacturerOnly={true} />}
+            {activeTab === 'applications' && (
+              <ApplicantDashboard
+                onOpenCreateModal={() => setIsCreateModalOpen(true)}
+                onOpenReport={handleOpenReport}
+                onOpenCorrectionModal={handleOpenCorrectionModal}
+                onOpenDetailsModal={handleOpenDetailsModal}
+                onSelectTab={setActiveTab}
+              />
+            )}
+            {activeTab === 'track' && (
+              <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-xs">
+                <h2 className="text-base font-bold text-[#003366] mb-4 flex items-center gap-2">
+                  <Scale className="w-5 h-5 text-[#003366]" />
+                  Statutory Model Approval Lifecycle Tracker
+                </h2>
+                {applications.length > 0 ? (
+                  <ApplicationTracker application={applications[0]} />
+                ) : (
+                  <p className="text-xs text-slate-400">No applications to track.</p>
+                )}
+              </div>
+            )}
+            {activeTab === 'corrections' && (
+              <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-xs">
+                <h2 className="text-base font-bold text-[#003366] mb-4">Pending Correction Notices</h2>
+                <div className="space-y-3">
+                  {applications.filter((a) => a.status === 'CORRECTION_REQUIRED').map((app) => (
+                    <div key={app.id || app._id} className="p-4 rounded-lg border border-amber-300 bg-amber-50 shadow-xs flex items-center justify-between">
+                      <div>
+                        <p className="font-bold text-amber-900">{app.applicationNumber} - {app.instrumentId?.modelName}</p>
+                        <p className="text-xs text-amber-800 mt-1">Remark: {app.correctionNotes || 'Additional technical documentation required'}</p>
+                      </div>
+                      <button
+                        onClick={() => handleOpenCorrectionModal(app)}
+                        className="px-3 py-1.5 bg-amber-700 hover:bg-amber-800 text-white rounded font-bold text-xs cursor-pointer"
+                      >
+                        Submit Response
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {activeTab === 'certificates' && (
+              <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-xs">
+                <h2 className="text-base font-bold text-[#003366] mb-4 flex items-center gap-2">
+                  <Award className="w-5 h-5 text-emerald-700" />
+                  My Approved NAWI Model Certificates
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {applications.filter((a) => a.status === 'APPROVED' || a.reportNumber).map((app) => (
+                    <div key={app.id || app._id} className="p-4 rounded-lg border border-emerald-200 bg-emerald-50/50 shadow-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-xs font-bold text-emerald-800">{app.reportNumber || 'LM-IND-CERT'}</span>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-200 text-emerald-900 uppercase">APPROVED</span>
+                      </div>
+                      <p className="font-bold text-slate-900 mt-2 text-sm">{app.instrumentId?.modelName || 'Weighing Instrument'}</p>
+                      <button
+                        onClick={() => handleOpenReport(app)}
+                        className="mt-3 w-full py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5 shadow-xs"
+                      >
+                        <FileText className="w-3.5 h-3.5" /> Download / View Certificate
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* INSPECTOR ROLE VIEWS */}
+        {currentRole === 'inspector' && (
+          <>
+            {activeTab === 'dashboard' && (
+              <EvaluatorDashboard
+                onStartEvaluation={handleStartEvaluation}
+                onOpenReport={handleOpenReport}
+                onOpenDetailsModal={handleOpenDetailsModal}
+                onSelectTab={setActiveTab}
+              />
+            )}
+            {activeTab === 'assigned' && (
+              <EvaluationQueue
+                applications={applications}
+                onStartEvaluation={handleStartEvaluation}
+                onOpenReport={handleOpenReport}
+                onOpenDetailsModal={handleOpenDetailsModal}
+              />
+            )}
+            {activeTab === 'testing' && renderTestingBench()}
+            {activeTab === 'compliance' && renderTestingBench()}
+            {activeTab === 'completed' && (
+              <EvaluationQueue
+                applications={applications.filter((a) => a.status === 'PENDING_REVIEW' || a.status === 'APPROVED')}
+                onStartEvaluation={handleStartEvaluation}
+                onOpenReport={handleOpenReport}
+                onOpenDetailsModal={handleOpenDetailsModal}
+              />
+            )}
+          </>
+        )}
+
+        {/* APPROVING AUTHORITY ROLE VIEWS */}
+        {currentRole === 'approving_authority' && (
+          <>
+            {activeTab === 'dashboard' && (
+              <ReviewerDashboard
+                onOpenReviewScreen={handleOpenReviewScreen}
+                onOpenReport={handleOpenReport}
+                onOpenDetailsModal={handleOpenDetailsModal}
+                onSelectTab={setActiveTab}
+              />
+            )}
+            {activeTab === 'pending_review' && (
+              <ReviewQueue
+                applications={applications.filter((a) => a.status === 'PENDING_REVIEW' || a.status === 'UNDER_REVIEW')}
+                onOpenReviewScreen={handleOpenReviewScreen}
+                onOpenReport={handleOpenReport}
+                onOpenDetailsModal={handleOpenDetailsModal}
+              />
+            )}
+            {activeTab === 'approved' && (
+              <ReviewQueue
+                applications={applications.filter((a) => a.status === 'APPROVED')}
+                onOpenReviewScreen={handleOpenReviewScreen}
+                onOpenReport={handleOpenReport}
+                onOpenDetailsModal={handleOpenDetailsModal}
+              />
+            )}
+            {activeTab === 'rejected' && (
+              <ReviewQueue
+                applications={applications.filter((a) => a.status === 'REJECTED')}
+                onOpenReviewScreen={handleOpenReviewScreen}
+                onOpenReport={handleOpenReport}
+                onOpenDetailsModal={handleOpenDetailsModal}
+              />
+            )}
+            {activeTab === 'certificates' && (
+              <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-xs">
+                <h2 className="text-base font-bold text-[#003366] mb-4 flex items-center gap-2">
+                  <Award className="w-5 h-5 text-emerald-700" />
+                  Official Signed Certificates Archive
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {applications.filter((a) => a.status === 'APPROVED' || a.reportNumber).map((app) => (
+                    <div key={app.id || app._id} className="p-4 rounded-lg border border-emerald-200 bg-emerald-50/50 shadow-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-xs font-bold text-emerald-800">{app.reportNumber || 'LM-IND-CERT'}</span>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-200 text-emerald-900 uppercase">APPROVED</span>
+                      </div>
+                      <p className="font-bold text-slate-900 mt-2 text-sm">{app.instrumentId?.modelName || 'Weighing Instrument'}</p>
+                      <button
+                        onClick={() => handleOpenReport(app)}
+                        className="mt-3 w-full py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5 shadow-xs"
+                      >
+                        <FileText className="w-3.5 h-3.5" /> View Official Certificate
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </main>
+
+      {/* Official Government Footer */}
+      <footer className="bg-[#002244] text-white border-t border-blue-950 py-6 text-xs select-none">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="font-bold text-white text-sm">
+              Directorate of Legal Metrology • Department of Consumer Affairs
+            </p>
+            <p className="text-[11px] text-blue-200 mt-0.5">
+              Government of India • Krishi Bhawan / Shastri Bhawan, New Delhi - 110001
+            </p>
+            <p className="text-[10px] text-slate-400 mt-1">
+              Statutory Platform for Pattern Approval under Legal Metrology Act, 2009 and OIML R 76-1:2006
+            </p>
+          </div>
+          <div className="text-right text-[11px] text-blue-200 space-y-1">
+            <p>Designed strictly following <strong>GIGW 3.0 & NIC Guidelines</strong></p>
+            <p className="text-slate-400">Portal Security Standard: ISO/IEC 27001 Certified Metrology Node</p>
+          </div>
+        </div>
+      </footer>
+
+      {/* Modals */}
       {isCreateModalOpen && (
         <CreateApplicationModal
           isOpen={isCreateModalOpen}
           onClose={() => setIsCreateModalOpen(false)}
-          onSaveDraft={handleSaveDraft}
-          onSubmitApplication={handleSubmitApplication}
+          onSuccess={() => {
+            setIsCreateModalOpen(false);
+            loadApplications();
+          }}
         />
       )}
 
-      {/* Applicant: Respond to Correction Modal */}
-      {isCorrectionModalOpen && (
+      {isCorrectionModalOpen && selectedCorrectionApp && (
         <CorrectionResponseModal
           isOpen={isCorrectionModalOpen}
           application={selectedCorrectionApp}
@@ -942,11 +757,14 @@ function MainAppContent() {
             setIsCorrectionModalOpen(false);
             setSelectedCorrectionApp(null);
           }}
-          onSendCorrectionResponse={handleSendCorrectionResponse}
+          onSuccess={() => {
+            setIsCorrectionModalOpen(false);
+            setSelectedCorrectionApp(null);
+            loadApplications();
+          }}
         />
       )}
 
-      {/* Common: Instrument Details Spec Sheet Modal */}
       {isDetailsModalOpen && selectedDetailsApp && (
         <InstrumentDetailsModal
           isOpen={isDetailsModalOpen}
@@ -955,18 +773,16 @@ function MainAppContent() {
             setIsDetailsModalOpen(false);
             setSelectedDetailsApp(null);
           }}
-          onOpenReport={handleOpenReport}
         />
       )}
 
-      {/* OIML R-76 Certificate & Report Viewer Modal */}
-      {isReportModalOpen && activeReportSession && (
+      {isReportModalOpen && activeReportApp && (
         <ReportViewerModal
-          evaluationSession={activeReportSession.sessionData}
-          testResults={activeReportSession.results}
+          isOpen={isReportModalOpen}
+          session={activeReportApp}
           onClose={() => {
             setIsReportModalOpen(false);
-            setActiveReportSession(null);
+            setActiveReportApp(null);
           }}
         />
       )}

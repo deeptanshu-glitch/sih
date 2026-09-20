@@ -1,178 +1,459 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Users, 
   Search, 
-  CheckCircle2,
-  Building2,
-  Mail,
-  ShieldCheck,
-  UserCheck
+  Building2, 
+  Mail, 
+  ShieldCheck, 
+  Plus, 
+  CheckCircle2, 
+  XCircle, 
+  Trash2, 
+  Edit3,
+  RefreshCw,
+  Phone
 } from 'lucide-react';
+import { fetchUsers, createUser, updateUser, toggleUserStatus, deleteUser } from '../../services/api';
 
 export default function UserManagement() {
-  const [usersList, setUsersList] = useState([
-    {
-      id: 'usr-applicant-01',
-      name: 'Rajesh Sharma',
-      email: 'rajesh.sharma@essae.example.com',
-      role: 'applicant',
-      roleLabel: 'Applicant / Manufacturer',
-      organization: 'Essae-Teraoka Weighing Systems Pvt Ltd',
-      status: 'ACTIVE',
-      lastLogin: 'Today, 11:20 AM',
-    },
-    {
-      id: 'usr-evaluator-01',
-      name: 'Er. Sunita Verma',
-      email: 's.verma@legalmetrology.gov.in',
-      role: 'evaluator',
-      roleLabel: 'Legal Metrology Officer',
-      organization: 'National Metrology Laboratory',
-      status: 'ACTIVE',
-      lastLogin: 'Today, 09:45 AM',
-    },
-    {
-      id: 'usr-reviewer-01',
-      name: 'Dr. Anand Deshmukh',
-      email: 'anand.deshmukh@nic.in',
-      role: 'reviewer',
-      roleLabel: 'Reviewer / Approving Authority',
-      organization: 'Directorate of Legal Metrology, GoI',
-      status: 'ACTIVE',
-      lastLogin: 'Yesterday, 04:15 PM',
-    },
-    {
-      id: 'usr-admin-01',
-      name: 'Kavita Menon',
-      email: 'admin.nawi@gov.in',
-      role: 'admin',
-      roleLabel: 'System Administrator',
-      organization: 'Ministry of Consumer Affairs & Legal Metrology',
-      status: 'ACTIVE',
-      lastLogin: 'Just now',
-    },
-  ]);
-
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
 
-  const handleRoleChange = (userId, newRole) => {
-    setUsersList((prev) =>
-      prev.map((u) => {
-        if (u.id === userId) {
-          const roleLabels = {
-            applicant: 'Applicant / Manufacturer',
-            evaluator: 'Legal Metrology Officer',
-            reviewer: 'Reviewer / Approving Authority',
-            admin: 'System Administrator',
-          };
-          return { ...u, role: newRole, roleLabel: roleLabels[newRole] || newRole };
-        }
-        return u;
-      })
-    );
+  // Modal states
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    password: '',
+    role: 'inspector',
+    organization: '',
+    designation: '',
+    phone: '',
+  });
+  const [formError, setFormError] = useState('');
+  const [formSuccess, setFormSuccess] = useState('');
+
+  const loadUsers = async () => {
+    setLoading(true);
+    try {
+      const res = await fetchUsers({
+        search,
+        role: roleFilter,
+        status: statusFilter,
+        page,
+        limit: 10,
+      });
+      if (res && res.data) {
+        setUsers(res.data);
+        setTotalPages(res.meta?.totalPages || 1);
+        setTotalCount(res.meta?.total || 0);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const filtered = usersList.filter(
-    (u) =>
-      u.name.toLowerCase().includes(search.toLowerCase()) ||
-      u.email.toLowerCase().includes(search.toLowerCase()) ||
-      u.roleLabel.toLowerCase().includes(search.toLowerCase())
-  );
+  useEffect(() => {
+    loadUsers();
+  }, [search, roleFilter, statusFilter, page]);
+
+  const handleToggleStatus = async (id) => {
+    try {
+      await toggleUserStatus(id);
+      loadUsers();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('Are you sure you want to delete this user? This action cannot be undone.')) return;
+    try {
+      await deleteUser(id);
+      loadUsers();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleCreateSubmit = async (e) => {
+    e.preventDefault();
+    setFormError('');
+    setFormSuccess('');
+
+    try {
+      await createUser(formData);
+      setFormSuccess('User account successfully provisioned.');
+      setFormData({
+        name: '',
+        email: '',
+        password: '',
+        role: 'inspector',
+        organization: '',
+        designation: '',
+        phone: '',
+      });
+      setTimeout(() => {
+        setIsAddModalOpen(false);
+        setFormSuccess('');
+        loadUsers();
+      }, 1000);
+    } catch (err) {
+      setFormError(err.message || 'Failed to create user');
+    }
+  };
+
+  const getRoleBadge = (role) => {
+    switch (role) {
+      case 'admin':
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-200">System Admin</span>;
+      case 'manufacturer':
+      case 'applicant':
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-200">Manufacturer / Applicant</span>;
+      case 'inspector':
+      case 'engineer':
+      case 'evaluator':
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Metrology Inspector</span>;
+      case 'approving_authority':
+      case 'reviewer':
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">Approving Authority</span>;
+      default:
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-200">{role}</span>;
+    }
+  };
 
   return (
     <div className="space-y-4">
-      {/* Header and Search */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#D9E0EA] bg-white p-3 shadow-xs">
+      {/* Header and Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[#0B3A82] flex items-center gap-1.5">
-            <Users className="w-4 h-4 text-[#0B3A82]" />
-            User & Role Access Management (RBAC)
-          </h3>
-          <p className="text-[11px] text-[#667085]">
-            Enforce role assignment and authentication permissions for all 4 distinct roles
+          <h2 className="text-base font-bold text-[#003366] flex items-center gap-2">
+            <Users className="w-5 h-5 text-[#003366]" />
+            National Metrology User Directory & Role-Based Access Control
+          </h2>
+          <p className="text-xs text-slate-500">
+            Real-time management of administrative, manufacturer, inspector, and approving authority credentials ({totalCount} Total)
           </p>
         </div>
 
-        <div className="relative min-w-[240px]">
-          <Search className="absolute left-3 top-2.5 w-4 h-4 text-[#667085]" />
-          <input
-            type="text"
-            placeholder="Search users or roles..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] pl-9 pr-3 py-1.5 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
-          />
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setIsAddModalOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#003366] hover:bg-[#002244] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
+          >
+            <Plus className="w-4 h-4 text-amber-300" />
+            <span>Provision New User</span>
+          </button>
+          <button
+            onClick={loadUsers}
+            className="p-2 rounded-md border border-slate-300 bg-slate-50 hover:bg-white text-slate-700 transition-all cursor-pointer"
+            title="Refresh Users"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
         </div>
       </div>
 
-      {/* Users Table */}
-      <div className="rounded-md border border-[#D9E0EA] bg-white overflow-hidden shadow-xs">
+      {/* Filter Bar */}
+      <div className="flex flex-wrap items-center gap-3 bg-white p-3 rounded-lg border border-slate-200 shadow-xs text-xs">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+          <input
+            type="text"
+            placeholder="Search by name, email, organization..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full pl-9 pr-3 py-2 rounded-md border border-slate-300 focus:outline-none focus:border-[#003366] text-xs bg-slate-50/50"
+          />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="font-semibold text-slate-600">Role:</span>
+          <select
+            value={roleFilter}
+            onChange={(e) => setRoleFilter(e.target.value)}
+            className="px-2.5 py-1.5 rounded-md border border-slate-300 focus:outline-none focus:border-[#003366] text-xs bg-white"
+          >
+            <option value="all">All Roles</option>
+            <option value="admin">Admin</option>
+            <option value="manufacturer">Manufacturer</option>
+            <option value="inspector">Inspector</option>
+            <option value="approving_authority">Approving Authority</option>
+          </select>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="font-semibold text-slate-600">Status:</span>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="px-2.5 py-1.5 rounded-md border border-slate-300 focus:outline-none focus:border-[#003366] text-xs bg-white"
+          >
+            <option value="all">All Status</option>
+            <option value="active">Active</option>
+            <option value="false">Deactivated</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Users Data Table */}
+      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-[#172033]">
-            <thead className="bg-[#082A5E] text-white text-[11px] uppercase tracking-wider font-bold">
+          <table className="w-full text-left text-xs text-slate-700">
+            <thead className="bg-[#003366] text-white uppercase text-[11px] tracking-wider font-bold">
               <tr>
-                <th className="px-4 py-3">User & Organization</th>
-                <th className="px-4 py-3">Email Address</th>
-                <th className="px-4 py-3">Assigned Role</th>
-                <th className="px-4 py-3">Account Status</th>
-                <th className="px-4 py-3">Last Active</th>
-                <th className="px-4 py-3 text-right">Role Assignment</th>
+                <th className="px-4 py-3">Officer / User</th>
+                <th className="px-4 py-3">Role & Access</th>
+                <th className="px-4 py-3">Organization & Designation</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#D9E0EA] font-normal">
-              {filtered.map((user) => {
-                return (
-                  <tr key={user.id} className="hover:bg-[#F5F7FA] transition-colors">
+            <tbody className="divide-y divide-slate-100">
+              {loading ? (
+                <tr>
+                  <td colSpan="5" className="text-center py-8 text-slate-500">
+                    <RefreshCw className="w-5 h-5 animate-spin mx-auto text-[#003366] mb-2" />
+                    Loading user records from MongoDB...
+                  </td>
+                </tr>
+              ) : users.length === 0 ? (
+                <tr>
+                  <td colSpan="5" className="text-center py-8 text-slate-500">
+                    No matching user records found.
+                  </td>
+                </tr>
+              ) : (
+                users.map((u) => (
+                  <tr key={u.id || u._id} className="hover:bg-blue-50/40 transition-colors">
+                    <td className="px-4 py-3 font-medium text-slate-900">
+                      <div className="font-bold text-slate-950">{u.name || 'Unnamed'}</div>
+                      <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                        <Mail className="w-3 h-3 text-slate-400" />
+                        {u.email}
+                      </div>
+                      {u.phone && (
+                        <div className="text-[10px] text-slate-400 flex items-center gap-1">
+                          <Phone className="w-2.5 h-2.5" />
+                          {u.phone}
+                        </div>
+                      )}
+                    </td>
                     <td className="px-4 py-3">
-                      <div className="font-bold text-[#172033]">{user.name}</div>
-                      <div className="text-[11px] text-[#667085]">{user.organization}</div>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-[#0B3A82]">
-                      {user.email}
+                      {getRoleBadge(u.role)}
                     </td>
                     <td className="px-4 py-3">
-                      <span
-                        className={`px-2 py-0.5 rounded text-[11px] font-bold border ${
-                          user.role === 'applicant'
-                            ? 'bg-[#EAFBF0] text-[#16803C] border-[#A3E9B9]'
-                            : user.role === 'evaluator'
-                            ? 'bg-[#EAF2FF] text-[#0B3A82] border-[#BED7FB]'
-                            : user.role === 'reviewer'
-                            ? 'bg-[#E8EAF6] text-[#1565C0] border-[#C5CAE9]'
-                            : 'bg-[#FEF9E7] text-[#B7791F] border-[#F9E79F]'
-                        }`}
-                      >
-                        {user.roleLabel}
-                      </span>
+                      <div className="font-semibold text-[#003366]">{u.organization || 'General Directorate'}</div>
+                      <div className="text-[11px] text-slate-500">{u.designation || 'Metrology Staff'}</div>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="inline-flex items-center gap-1 text-[#16803C] font-bold text-[11px]">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Active</span>
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-[#667085] text-[11px]">
-                      {user.lastLogin}
+                      {u.isActive !== false ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                          <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Active
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                          <XCircle className="w-3 h-3 text-rose-600" /> Inactive
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <select
-                        value={user.role}
-                        onChange={(e) => handleRoleChange(user.id, e.target.value)}
-                        className="rounded border border-[#D9E0EA] bg-[#F5F7FA] px-2 py-1 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden font-semibold"
-                      >
-                        <option value="applicant">Applicant / Manufacturer</option>
-                        <option value="evaluator">Legal Metrology Officer</option>
-                        <option value="reviewer">Reviewer / Approving Authority</option>
-                        <option value="admin">System Administrator</option>
-                      </select>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          onClick={() => handleToggleStatus(u.id || u._id)}
+                          className={`px-2.5 py-1 rounded text-[11px] font-bold transition-all cursor-pointer ${
+                            u.isActive !== false
+                              ? 'bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100'
+                              : 'bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100'
+                          }`}
+                          title={u.isActive !== false ? 'Deactivate User' : 'Activate User'}
+                        >
+                          {u.isActive !== false ? 'Deactivate' : 'Activate'}
+                        </button>
+                        <button
+                          onClick={() => handleDelete(u.id || u._id)}
+                          className="p-1 rounded text-rose-600 hover:bg-rose-50 transition-all cursor-pointer border border-transparent hover:border-rose-200"
+                          title="Delete User"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
-                );
-              })}
+                ))
+              )}
             </tbody>
           </table>
         </div>
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 border-t border-slate-200 text-xs">
+            <span className="text-slate-500">
+              Page {page} of {totalPages} ({totalCount} Records)
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                disabled={page <= 1}
+                onClick={() => setPage(page - 1)}
+                className="px-2.5 py-1 rounded border border-slate-300 bg-white disabled:opacity-40 cursor-pointer"
+              >
+                Previous
+              </button>
+              <button
+                disabled={page >= totalPages}
+                onClick={() => setPage(page + 1)}
+                className="px-2.5 py-1 rounded border border-slate-300 bg-white disabled:opacity-40 cursor-pointer"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
+
+      {/* Provision User Modal */}
+      {isAddModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-lg rounded-lg bg-white p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in duration-150">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+              <h3 className="text-sm font-bold text-[#003366] flex items-center gap-2">
+                <Users className="w-4 h-4 text-[#003366]" />
+                Provision Statutory User Account
+              </h3>
+              <button
+                onClick={() => setIsAddModalOpen(false)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            {formError && (
+              <div className="mb-3 p-2.5 rounded bg-rose-50 border border-rose-300 text-rose-800 text-xs">
+                {formError}
+              </div>
+            )}
+            {formSuccess && (
+              <div className="mb-3 p-2.5 rounded bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs">
+                {formSuccess}
+              </div>
+            )}
+
+            <form onSubmit={handleCreateSubmit} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Full Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  placeholder="e.g. Er. Rajiv Sharma"
+                  className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:border-[#003366]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Official Email *</label>
+                  <input
+                    type="email"
+                    required
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    placeholder="user@legalmetrology.gov.in"
+                    className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:border-[#003366]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Initial Password *</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={formData.password}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    placeholder="Min 6 characters"
+                    className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:border-[#003366]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Statutory Role *</label>
+                  <select
+                    value={formData.role}
+                    onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                    className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:border-[#003366] bg-white"
+                  >
+                    <option value="admin">Lab Administrator (Admin)</option>
+                    <option value="manufacturer">Manufacturer / Applicant</option>
+                    <option value="inspector">Testing Inspector</option>
+                    <option value="approving_authority">Approving Authority</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Phone Number</label>
+                  <input
+                    type="text"
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    placeholder="+91-XXXXXXXXXX"
+                    className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:border-[#003366]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Organization / Department</label>
+                <input
+                  type="text"
+                  value={formData.organization}
+                  onChange={(e) => setFormData({ ...formData, organization: e.target.value })}
+                  placeholder="e.g. National Legal Metrology Laboratory"
+                  className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:border-[#003366]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Designation</label>
+                <input
+                  type="text"
+                  value={formData.designation}
+                  onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
+                  placeholder="e.g. Senior Verification Officer"
+                  className="w-full px-3 py-2 rounded border border-slate-300 focus:outline-none focus:border-[#003366]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setIsAddModalOpen(false)}
+                  className="px-3 py-1.5 rounded border border-slate-300 hover:bg-slate-50 font-semibold text-slate-700 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 rounded bg-[#003366] hover:bg-[#002244] text-white font-bold cursor-pointer"
+                >
+                  Create User
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

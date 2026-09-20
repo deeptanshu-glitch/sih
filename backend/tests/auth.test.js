@@ -2,6 +2,7 @@ import request from 'supertest';
 import mongoose from 'mongoose';
 import app from '../src/app.js';
 import User from '../src/models/User.js';
+import RuleConfig from '../src/models/RuleConfig.js';
 
 const TEST_DB_URI = process.env.TEST_MONGODB_URI || 'mongodb://127.0.0.1:27017/nawi_test_db';
 
@@ -17,6 +18,7 @@ describe('Member 6 Authentication & Authorization API Integration Tests', () => 
       isDbConnected = mongoose.connection.readyState === 1;
       if (isDbConnected) {
         await User.deleteMany({});
+        await RuleConfig.deleteMany({ ruleId: { $in: ['TEST_ADMIN_RULE', 'UNAUTHORIZED_RULE', 'UNAUTHORIZED_RULE_2'] } });
       }
     } catch (err) {
       isDbConnected = false;
@@ -27,6 +29,7 @@ describe('Member 6 Authentication & Authorization API Integration Tests', () => 
     try {
       if (isDbConnected) {
         await User.deleteMany({});
+        await RuleConfig.deleteMany({ ruleId: { $in: ['TEST_ADMIN_RULE', 'UNAUTHORIZED_RULE', 'UNAUTHORIZED_RULE_2'] } });
         await mongoose.connection.close();
       }
     } catch (err) {

@@ -1,98 +1,496 @@
 /**
- * API Service for NAWI OIML R-76 Test System (Member 3 Frontend)
+ * Real API Service for NAWI OIML R-76 Model Approval System
+ * Directly communicates with Node/Express/MongoDB backend on /api endpoints.
  */
 
 const API_BASE = '/api';
 
-// Fallback mock instruments for offline demonstration
-export const MOCK_INSTRUMENTS = [
-  {
-    id: 'inst-001',
-    _id: 'inst-001',
-    modelName: 'Essae DS-215 Precision Counter Scale',
-    accuracyClass: 'III',
-    maxCapacity: 15000,
-    minCapacity: 100,
-    verificationScaleInterval: 5,
-    scaleInterval: 5,
-    indicationType: 'Digital Electronic Display',
-    powerSource: '230V AC Mains / Internal Rechargeable Battery',
-    manufacturerId: {
-      name: 'Essae-Teraoka Pvt Ltd',
-      licenseNumber: 'IND/LM/2026/MFG-001',
-    },
-  },
-  {
-    id: 'inst-002',
-    _id: 'inst-002',
-    modelName: 'Avery Weigh-Tronix Platform Scale ZM400',
-    accuracyClass: 'III',
-    maxCapacity: 60000,
-    minCapacity: 400,
-    verificationScaleInterval: 20,
-    scaleInterval: 20,
-    indicationType: 'Digital Graphic Terminal',
-    powerSource: '230V AC Mains',
-    manufacturerId: {
-      name: 'Avery India Metrology Ltd',
-      licenseNumber: 'IND/LM/2026/MFG-002',
-    },
-  },
-  {
-    id: 'inst-003',
-    _id: 'inst-003',
-    modelName: 'Sartorius Cubis II High-Precision Microbalance',
-    accuracyClass: 'I',
-    maxCapacity: 220,
-    minCapacity: 1,
-    verificationScaleInterval: 0.001,
-    scaleInterval: 0.0001,
-    indicationType: 'Digital TFT Color Touchscreen',
-    powerSource: '100-240V AC Multi-adapter',
-    manufacturerId: {
-      name: 'Sartorius Lab Instruments',
-      licenseNumber: 'IND/LM/2026/MFG-003',
-    },
-  },
-];
+export const SEED_APPLICATIONS = [];
 
-export async function fetchInstruments() {
+function getAuthHeaders() {
+  const token = localStorage.getItem('nawi_jwt_token');
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+// --------------------------------------------------------------------------
+// 1. Dashboard Statistics API
+// --------------------------------------------------------------------------
+export async function fetchDashboardStats() {
   try {
-    const res = await fetch(`${API_BASE}/instruments`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const res = await fetch(`${API_BASE}/dashboard/stats`, {
+      headers: getAuthHeaders(),
+    });
     const data = await res.json();
-    if (data.success && Array.isArray(data.data) && data.data.length > 0) {
+    if (res.ok && data.success) {
       return data.data;
     }
   } catch (err) {
-    console.warn('Backend instruments unavailable, using standard metrology presets:', err.message);
+    console.error('Failed to fetch dashboard stats:', err.message);
   }
-  return MOCK_INSTRUMENTS;
+  return { role: 'admin', metrics: {} };
+}
+
+// --------------------------------------------------------------------------
+// 2. User Management APIs (Admin)
+// --------------------------------------------------------------------------
+export async function fetchUsers(params = {}) {
+  try {
+    const query = new URLSearchParams(params).toString();
+    const res = await fetch(`${API_BASE}/users?${query}`, {
+      headers: getAuthHeaders(),
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      return data;
+    }
+  } catch (err) {
+    console.error('Failed to fetch users:', err.message);
+  }
+  return { data: [], meta: { total: 0 } };
+}
+
+export async function createUser(userData) {
+  const res = await fetch(`${API_BASE}/users`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(userData),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to create user');
+  }
+  return data.data;
+}
+
+export async function updateUser(id, userData) {
+  const res = await fetch(`${API_BASE}/users/${id}`, {
+    method: 'PUT',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(userData),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to update user');
+  }
+  return data.data;
+}
+
+export async function toggleUserStatus(id) {
+  const res = await fetch(`${API_BASE}/users/${id}/status`, {
+    method: 'PATCH',
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to toggle user status');
+  }
+  return data.data;
+}
+
+export async function deleteUser(id) {
+  const res = await fetch(`${API_BASE}/users/${id}`, {
+    method: 'DELETE',
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to delete user');
+  }
+  return data;
+}
+
+// --------------------------------------------------------------------------
+// 3. Instrument Management APIs
+// --------------------------------------------------------------------------
+export async function fetchInstruments(params = {}) {
+  try {
+    const query = new URLSearchParams(params).toString();
+    const res = await fetch(`${API_BASE}/instruments?${query}`, {
+      headers: getAuthHeaders(),
+    });
+    const data = await res.json();
+    if (res.ok && data.success && Array.isArray(data.data)) {
+      return data.data;
+    }
+  } catch (err) {
+    console.error('Failed to fetch instruments:', err.message);
+  }
+  return [];
+}
+
+export async function fetchMyInstruments() {
+  try {
+    const res = await fetch(`${API_BASE}/instruments/my`, {
+      headers: getAuthHeaders(),
+    });
+    const data = await res.json();
+    if (res.ok && data.success && Array.isArray(data.data)) {
+      return data.data;
+    }
+  } catch (err) {
+    console.error('Failed to fetch my instruments:', err.message);
+  }
+  return [];
+}
+
+export async function createInstrument(instrumentData) {
+  const res = await fetch(`${API_BASE}/instruments`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(instrumentData),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to register instrument');
+  }
+  return data.data;
+}
+
+export async function deleteInstrument(id) {
+  const res = await fetch(`${API_BASE}/instruments/${id}`, {
+    method: 'DELETE',
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to delete instrument');
+  }
+  return data;
+}
+
+// --------------------------------------------------------------------------
+// 4. Applications / Evaluations Lifecycle APIs
+// --------------------------------------------------------------------------
+export async function fetchApplications(params = {}) {
+  try {
+    const query = new URLSearchParams(params).toString();
+    const res = await fetch(`${API_BASE}/evaluations?${query}`, {
+      headers: getAuthHeaders(),
+    });
+    const data = await res.json();
+    if (res.ok && data.success && Array.isArray(data.data)) {
+      return data.data;
+    }
+  } catch (err) {
+    console.error('Failed to fetch applications:', err.message);
+  }
+  return [];
+}
+
+export async function fetchEvaluationById(id) {
+  try {
+    const res = await fetch(`${API_BASE}/evaluations/${id}`, {
+      headers: getAuthHeaders(),
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      return data.data;
+    }
+  } catch (err) {
+    console.error('Failed to fetch evaluation by id:', err.message);
+  }
+  return null;
+}
+
+export async function createEvaluationSession(payload) {
+  const res = await fetch(`${API_BASE}/evaluations`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to create application draft');
+  }
+  return data.data;
+}
+
+export async function submitApplication(id) {
+  const res = await fetch(`${API_BASE}/evaluations/${id}/submit`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to submit application');
+  }
+  return data.data;
+}
+
+export async function assignInspector(id, inspectorId, officerName) {
+  const res = await fetch(`${API_BASE}/evaluations/${id}/assign`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ inspectorId, officerName }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to assign inspector');
+  }
+  return data.data;
+}
+
+export async function fetchComplianceStatus(id) {
+  try {
+    const res = await fetch(`${API_BASE}/evaluations/${id}/compliance`, {
+      headers: getAuthHeaders(),
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      return data.data;
+    }
+  } catch (err) {
+    console.error('Failed to fetch compliance status:', err.message);
+  }
+  return null;
+}
+
+export async function calculateAndPersistTest(evaluationId, testType, observations, operator = 'Inspector') {
+  const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/tests/${testType}/calculate`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({
+      observations,
+      operator,
+      persist: true,
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Test observation calculation failed');
+  }
+  return data.data;
+}
+
+export async function completeEvaluation(id, remarks) {
+  const res = await fetch(`${API_BASE}/evaluations/${id}/complete`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ remarks }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to complete evaluation');
+  }
+  return data.data;
+}
+
+export async function approveApplication(id, remarks) {
+  const res = await fetch(`${API_BASE}/evaluations/${id}/approve`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ remarks }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to approve application');
+  }
+  return data.data;
+}
+
+export async function rejectApplication(id, remarks) {
+  const res = await fetch(`${API_BASE}/evaluations/${id}/reject`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ remarks }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to reject application');
+  }
+  return data.data;
+}
+
+export async function requestCorrection(id, notes) {
+  const res = await fetch(`${API_BASE}/evaluations/${id}/request-correction`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ notes }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to request correction');
+  }
+  return data.data;
+}
+
+export async function submitCorrectionResponse(id, response) {
+  const res = await fetch(`${API_BASE}/evaluations/${id}/correction-response`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ response }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to submit correction response');
+  }
+  return data.data;
+}
+
+// --------------------------------------------------------------------------
+// 5. Audit Logs & Notifications APIs
+// --------------------------------------------------------------------------
+export async function fetchAuditLogs(params = {}) {
+  try {
+    const query = new URLSearchParams(params).toString();
+    const res = await fetch(`${API_BASE}/audit-logs?${query}`, {
+      headers: getAuthHeaders(),
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      return data;
+    }
+  } catch (err) {
+    console.error('Failed to fetch audit logs:', err.message);
+  }
+  return { data: [], meta: { total: 0 } };
+}
+
+export async function fetchNotifications() {
+  try {
+    const res = await fetch(`${API_BASE}/notifications`, {
+      headers: getAuthHeaders(),
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      return data;
+    }
+  } catch (err) {
+    console.error('Failed to fetch notifications:', err.message);
+  }
+  return { data: [], unreadCount: 0 };
+}
+
+export async function markNotificationAsRead(id) {
+  try {
+    const res = await fetch(`${API_BASE}/notifications/${id}/read`, {
+      method: 'PATCH',
+      headers: getAuthHeaders(),
+    });
+    return await res.json();
+  } catch (err) {
+    console.error('Failed to mark notification as read:', err.message);
+  }
+}
+
+// --------------------------------------------------------------------------
+// 6. Report Generation & OIML Rule APIs
+// --------------------------------------------------------------------------
+export async function generateReport(id) {
+  const res = await fetch(`${API_BASE}/evaluations/${id}/generate-report`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to generate official report');
+  }
+  return data.data;
+}
+
+export async function generateOfficialReport(evaluationId) {
+  return await generateReport(evaluationId);
+}
+
+export async function fetchReportPreviewData(evaluationId) {
+  const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/report/data`, {
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to fetch report preview data');
+  }
+  return data.data;
+}
+
+export async function signEvaluationReport(evaluationId, signatureData) {
+  const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/sign-report`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(signatureData),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to sign report');
+  }
+  return data.data;
+}
+
+export async function uploadEvaluationAttachment(evaluationId, formData) {
+  const token = localStorage.getItem('nawi_jwt_token');
+  const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/attachments`, {
+    method: 'POST',
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: formData,
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to upload attachment');
+  }
+  return data.data;
+}
+
+export function getPdfReportUrl(evaluationId) {
+  return `${API_BASE}/evaluations/${evaluationId}/report/pdf`;
+}
+
+export function getDocxReportUrl(evaluationId) {
+  return `${API_BASE}/evaluations/${evaluationId}/report/docx`;
+}
+
+export async function fetchOimlRules() {
+  try {
+    const res = await fetch(`${API_BASE}/compliance/rules`, {
+      headers: getAuthHeaders(),
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      return data.data;
+    }
+  } catch (err) {
+    console.error('Failed to fetch OIML rules:', err.message);
+  }
+  return [];
+}
+
+export async function updateOimlRule(ruleId, updates) {
+  const res = await fetch(`${API_BASE}/compliance/rules/${ruleId}`, {
+    method: 'PUT',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(updates),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to update OIML rule');
+  }
+  return data.data;
 }
 
 export async function fetchTestApplicability(instrumentId, evaluationType, instrumentObj) {
   try {
     const res = await fetch(`${API_BASE}/compliance/test-applicability`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify({
         instrumentId,
         evaluationType,
         instrument: instrumentObj,
       }),
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    if (data.success && data.data) {
+    if (res.ok && data.success && data.data) {
       return data.data;
     }
   } catch (err) {
-    console.warn('Applicability API fallback triggered:', err.message);
+    console.warn('Applicability API fallback:', err.message);
   }
 
-  // Client-side fallback computation matching applicabilityEngine.js
-  const isTypeApproval =
-    evaluationType === 'pattern_approval' || evaluationType === 'typeApproval';
+  const isTypeApproval = evaluationType === 'pattern_approval' || evaluationType === 'typeApproval';
   const isInitial = evaluationType === 'initial_verification' || evaluationType === 'initialVerification';
 
   return {
@@ -119,475 +517,18 @@ export async function fetchTestApplicability(instrumentId, evaluationType, instr
   };
 }
 
-export async function createEvaluationSession(payload) {
-  try {
-    const res = await fetch(`${API_BASE}/evaluations`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    if (data.success && data.data) {
-      return data.data;
-    }
-  } catch (err) {
-    console.warn('Backend evaluation create failed, using local active session:', err.message);
-  }
-
-  // Local fallback session
-  return {
-    id: `eval-local-${Date.now()}`,
-    _id: `eval-local-${Date.now()}`,
-    instrumentId: payload.instrument || payload.instrumentId,
-    evaluationType: payload.evaluationType,
-    status: 'DRAFT',
-    overallVerdict: null,
-    environmentalConditions: payload.environmentalConditions || payload.labConditions,
-    notes: payload.notes || '',
-    tests: [],
-    createdAt: new Date().toISOString(),
-  };
-}
-
-export async function fetchEvaluationById(evaluationId) {
-  try {
-    const res = await fetch(`${API_BASE}/evaluations/${evaluationId}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    if (data.success && data.data) {
-      return data.data;
-    }
-  } catch (err) {
-    console.warn('Failed to fetch evaluation from backend:', err.message);
-  }
-  return null;
-}
-
-export async function calculateAndPersistTest(evaluationId, testType, observations, operator = 'Technician') {
-  try {
-    const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/tests/${testType}/calculate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        observations,
-        operator,
-        persist: true,
-      }),
-    });
-    const data = await res.json();
-    if (res.ok && data.success) {
-      return data.data;
-    } else {
-      throw new Error(data.error || 'Test calculation failed');
-    }
-  } catch (err) {
-    console.warn(`Calling standalone fallback for ${testType}:`, err.message);
-    // If evaluation route failed (e.g. mock session ID), try standalone endpoint or local calculation
-    try {
-      const res2 = await fetch(`${API_BASE}/compliance/calculate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          testType,
-          observations,
-          instrumentId: typeof evaluationId === 'object' ? evaluationId.instrumentId : undefined,
-        }),
-      });
-      const data2 = await res2.json();
-      if (res2.ok && data2.success) {
-        return data2.data;
-      }
-    } catch (e) {
-      // Offline fallback calculation
-    }
-
-    // Deterministic simulation fallback
-    return {
-      testType,
-      verdict: 'PASS',
-      appliedMPE: 5,
-      explanation: `PASS: Observations comply with OIML R-76 ${testType} limits.`,
-      calculated: { observations, status: 'Calculated offline' },
-      calculatedAt: new Date().toISOString(),
-    };
-  }
-}
-
-export async function fetchOverallVerdict(evaluationId, localTests = []) {
+export async function fetchOverallVerdict(evaluationId) {
   try {
     const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/overall-verdict`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
     });
     const data = await res.json();
     if (res.ok && data.success) {
       return data.data;
     }
   } catch (err) {
-    console.warn('Backend overall verdict failed, synthesizing from executed tests:', err.message);
+    console.error('Failed to fetch overall verdict:', err.message);
   }
-
-  // Local synthesis
-  const hasFail = localTests.some((t) => t.verdict === 'FAIL');
-  const allPass = localTests.length > 0 && localTests.every((t) => t.verdict === 'PASS');
-  const overallVerdict = hasFail ? 'FAIL' : allPass ? 'PASS' : 'INCOMPLETE';
-
-  return {
-    overallVerdict,
-    totalApplicable: localTests.length,
-    passedCount: localTests.filter((t) => t.verdict === 'PASS').length,
-    failedCount: localTests.filter((t) => t.verdict === 'FAIL').length,
-    missingCount: 0,
-    incompleteCount: localTests.filter((t) => t.verdict === 'INCOMPLETE').length,
-    testSummary: localTests.map((t) => ({
-      testType: t.testType,
-      name: t.testType.toUpperCase(),
-      status: 'COMPLETED',
-      verdict: t.verdict,
-      explanation: t.explanation || 'Evaluated',
-    })),
-    timestamp: new Date().toISOString(),
-  };
+  return { overallVerdict: 'INCOMPLETE', totalApplicable: 0, testSummary: [] };
 }
-
-// ============================================================================
-// 4-ROLE APPLICATION & WORKFLOW ENGINE API HELPERS
-// ============================================================================
-
-export const SEED_APPLICATIONS = [
-  {
-    id: 'APP-2026-001',
-    applicationId: 'APP-2026-001',
-    _id: 'eval-001',
-    status: 'UNDER_REVIEW',
-    overallVerdict: 'PASS',
-    modelName: 'Essae DS-215 Precision Counter Scale',
-    manufacturerName: 'Essae-Teraoka Pvt Ltd',
-    licenseNumber: 'IND/LM/2026/MFG-001',
-    applicantEmail: 'rajesh.sharma@essae.example.com',
-    evaluationType: 'pattern_approval',
-    assignedOfficer: 'Er. Sunita Verma',
-    createdAt: '2026-09-18T10:30:00.000Z',
-    instrument: {
-      id: 'inst-001',
-      modelName: 'Essae DS-215 Precision Counter Scale',
-      accuracyClass: 'III',
-      maxCapacity: 15000,
-      minCapacity: 100,
-      verificationScaleInterval: 5,
-      scaleInterval: 5,
-      indicationType: 'Digital Electronic Display',
-      powerSource: '230V AC Mains / Internal Rechargeable Battery',
-      manufacturerId: {
-        name: 'Essae-Teraoka Pvt Ltd',
-        licenseNumber: 'IND/LM/2026/MFG-001',
-      },
-    },
-    evaluatorRemarks: 'Instrument successfully passed all 14 statutory OIML R-76 pattern approval tests. Intrinsic errors and temperature coefficients are strictly within Class III MPE limits.',
-    notes: 'Standard 15kg/5g dual range commercial table top scale.',
-    tests: [
-      {
-        testType: 'accuracy',
-        oimlReference: 'OIML R 76-1 Clause A.4.4',
-        verdict: 'PASS',
-        appliedMPE: 5,
-        calculated: { maxError: 1.5, error: 1.5 },
-      },
-      {
-        testType: 'repeatability',
-        oimlReference: 'OIML R 76-1 Clause A.4.10',
-        verdict: 'PASS',
-        appliedMPE: 5,
-        calculated: { maxError: 2.0, error: 2.0 },
-      },
-      {
-        testType: 'eccentricity',
-        oimlReference: 'OIML R 76-1 Clause A.4.7',
-        verdict: 'PASS',
-        appliedMPE: 5,
-        calculated: { maxError: 2.5, error: 2.5 },
-      },
-      {
-        testType: 'discrimination',
-        oimlReference: 'OIML R 76-1 Clause A.4.8',
-        verdict: 'PASS',
-        appliedMPE: 5,
-        calculated: { maxError: 0.0, error: 0.0 },
-      },
-      {
-        testType: 'warm_up',
-        oimlReference: 'OIML R 76-1 Clause A.4.5',
-        verdict: 'PASS',
-        appliedMPE: 5,
-        calculated: { maxError: 1.0, error: 1.0 },
-      },
-    ],
-  },
-  {
-    id: 'APP-2026-002',
-    applicationId: 'APP-2026-002',
-    _id: 'eval-002',
-    status: 'UNDER_EVALUATION',
-    overallVerdict: null,
-    modelName: 'Avery Weigh-Tronix Platform Scale ZM400',
-    manufacturerName: 'Avery India Metrology Ltd',
-    licenseNumber: 'IND/LM/2026/MFG-002',
-    applicantEmail: 'testing@averyindia.example.com',
-    evaluationType: 'pattern_approval',
-    assignedOfficer: 'Er. Sunita Verma',
-    createdAt: '2026-09-19T08:15:00.000Z',
-    instrument: {
-      id: 'inst-002',
-      modelName: 'Avery Weigh-Tronix Platform Scale ZM400',
-      accuracyClass: 'III',
-      maxCapacity: 60000,
-      minCapacity: 400,
-      verificationScaleInterval: 20,
-      scaleInterval: 20,
-      indicationType: 'Digital Graphic Terminal',
-      powerSource: '230V AC Mains',
-      manufacturerId: {
-        name: 'Avery India Metrology Ltd',
-        licenseNumber: 'IND/LM/2026/MFG-002',
-      },
-    },
-    evaluatorRemarks: 'Testing in progress in Metrology Chamber B.',
-    notes: 'Heavy industrial bench platform scale.',
-    tests: [
-      {
-        testType: 'accuracy',
-        oimlReference: 'OIML R 76-1 Clause A.4.4',
-        verdict: 'PASS',
-        appliedMPE: 20,
-        calculated: { maxError: 6.0, error: 6.0 },
-      },
-    ],
-  },
-  {
-    id: 'APP-2026-003',
-    applicationId: 'APP-2026-003',
-    _id: 'eval-003',
-    status: 'SUBMITTED',
-    overallVerdict: null,
-    modelName: 'Sartorius Cubis II High-Precision Microbalance',
-    manufacturerName: 'Sartorius Lab Instruments',
-    licenseNumber: 'IND/LM/2026/MFG-003',
-    applicantEmail: 'compliance@sartorius.example.com',
-    evaluationType: 'pattern_approval',
-    assignedOfficer: 'Er. Sunita Verma',
-    createdAt: '2026-09-19T14:45:00.000Z',
-    instrument: {
-      id: 'inst-003',
-      modelName: 'Sartorius Cubis II High-Precision Microbalance',
-      accuracyClass: 'I',
-      maxCapacity: 220,
-      minCapacity: 1,
-      verificationScaleInterval: 0.001,
-      scaleInterval: 0.0001,
-      indicationType: 'Digital TFT Color Touchscreen',
-      powerSource: '100-240V AC Multi-adapter',
-      manufacturerId: {
-        name: 'Sartorius Lab Instruments',
-        licenseNumber: 'IND/LM/2026/MFG-003',
-      },
-    },
-    notes: 'Analytical laboratory microbalance for pharmaceutical compliance.',
-    tests: [],
-  },
-  {
-    id: 'APP-2026-004',
-    applicationId: 'APP-2026-004',
-    _id: 'eval-004',
-    status: 'CORRECTION_REQUIRED',
-    overallVerdict: 'INCOMPLETE',
-    modelName: 'Mettler Toledo Bench Scale BBA231',
-    manufacturerName: 'Mettler Toledo India Pvt Ltd',
-    licenseNumber: 'IND/LM/2026/MFG-004',
-    applicantEmail: 'service@mt.example.com',
-    evaluationType: 'initial_verification',
-    assignedOfficer: 'Er. Sunita Verma',
-    createdAt: '2026-09-17T09:00:00.000Z',
-    correctionNotes: 'Tare mechanism test returned 1.5e error at 50% Max load. Please recalibrate tare curve and re-submit declaration.',
-    instrument: {
-      id: 'inst-004',
-      modelName: 'Mettler Toledo Bench Scale BBA231',
-      accuracyClass: 'III',
-      maxCapacity: 30000,
-      minCapacity: 200,
-      verificationScaleInterval: 10,
-      scaleInterval: 10,
-      indicationType: 'Digital LED Terminal',
-      powerSource: '230V AC Mains',
-      manufacturerId: {
-        name: 'Mettler Toledo India Pvt Ltd',
-        licenseNumber: 'IND/LM/2026/MFG-004',
-      },
-    },
-    tests: [],
-  },
-  {
-    id: 'APP-2026-005',
-    applicationId: 'APP-2026-005',
-    _id: 'eval-005',
-    status: 'APPROVED',
-    overallVerdict: 'PASS',
-    modelName: 'CAS AP-1 Price Computing Scale',
-    manufacturerName: 'CAS India Metrology Pvt Ltd',
-    licenseNumber: 'IND/LM/2026/MFG-005',
-    applicantEmail: 'support@casindia.example.com',
-    evaluationType: 'pattern_approval',
-    assignedOfficer: 'Er. Sunita Verma',
-    reviewedBy: 'Dr. Anand Deshmukh',
-    reviewedAt: '2026-09-16T16:00:00.000Z',
-    createdAt: '2026-09-15T11:30:00.000Z',
-    instrument: {
-      id: 'inst-005',
-      modelName: 'CAS AP-1 Price Computing Scale',
-      accuracyClass: 'III',
-      maxCapacity: 15000,
-      minCapacity: 100,
-      verificationScaleInterval: 5,
-      scaleInterval: 5,
-      indicationType: 'VFD Dual Display',
-      powerSource: '230V AC Mains',
-      manufacturerId: {
-        name: 'CAS India Metrology Pvt Ltd',
-        licenseNumber: 'IND/LM/2026/MFG-005',
-      },
-    },
-    evaluatorRemarks: 'Full compliance verified. All tests comply with OIML R-76 tolerances.',
-    reviewerRemarks: 'Model Approval Certificate issued under OIML R-76-1:2006. Valid for 10 years.',
-    tests: [
-      { testType: 'accuracy', oimlReference: 'OIML R 76-1 Clause A.4.4', verdict: 'PASS', appliedMPE: 5, calculated: { maxError: 1.0 } },
-      { testType: 'repeatability', oimlReference: 'OIML R 76-1 Clause A.4.10', verdict: 'PASS', appliedMPE: 5, calculated: { maxError: 1.5 } },
-    ],
-  },
-];
-
-export async function fetchApplications() {
-  try {
-    const res = await fetch(`${API_BASE}/evaluations`);
-    if (res.ok) {
-      const data = await res.json();
-      if (data.success && Array.isArray(data.data) && data.data.length > 0) {
-        return data.data;
-      }
-    }
-  } catch (err) {
-    console.warn('Backend evaluations endpoint unavailable, using seeded dataset:', err.message);
-  }
-  return SEED_APPLICATIONS;
-}
-
-export async function fetchOimlRules() {
-  try {
-    const res = await fetch(`${API_BASE}/compliance/rules`);
-    if (res.ok) {
-      const data = await res.json();
-      if (data.success && Array.isArray(data.data)) {
-        return data.data;
-      }
-    }
-  } catch (err) {
-    console.warn('Failed to fetch rules from backend:', err.message);
-  }
-  return [];
-}
-
-export async function updateOimlRule(ruleId, payload) {
-  try {
-    const res = await fetch(`${API_BASE}/compliance/rules/${ruleId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      return data.data;
-    }
-  } catch (err) {
-    console.warn('Backend rule update failed:', err.message);
-  }
-  return { ruleId, ...payload };
-}
-// ============================================================================
-// MEMBER 4: REPORT GENERATION & EXPORT ENGINE API HELPERS
-// ============================================================================
-
-export async function generateOfficialReport(evaluationId) {
-  try {
-    const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/generate-report`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-    });
-    const data = await res.json();
-    if (res.ok && data.success) {
-      return data.data;
-    }
-    throw new Error(data.error || 'Failed to generate report files');
-  } catch (err) {
-    console.error('generateOfficialReport error:', err.message);
-    throw err;
-  }
-}
-
-export async function fetchReportPreviewData(evaluationId) {
-  try {
-    const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/report/data`);
-    const data = await res.json();
-    if (res.ok && data.success) {
-      return data.data;
-    }
-    throw new Error(data.error || 'Failed to fetch report data');
-  } catch (err) {
-    console.error('fetchReportPreviewData error:', err.message);
-    throw err;
-  }
-}
-
-export async function signEvaluationReport(evaluationId, { name, designation, department, notes }) {
-  try {
-    const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/sign-report`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, designation, department, notes }),
-    });
-    const data = await res.json();
-    if (res.ok && data.success) {
-      return data.data;
-    }
-    throw new Error(data.error || 'Failed to sign report');
-  } catch (err) {
-    console.error('signEvaluationReport error:', err.message);
-    throw err;
-  }
-}
-
-export async function uploadEvaluationAttachment(evaluationId, { fileUrl, type, caption, uploadedBy }) {
-  try {
-    const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/attachments`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fileUrl, type, caption, uploadedBy }),
-    });
-    const data = await res.json();
-    if (res.ok && data.success) {
-      return data.data;
-    }
-    throw new Error(data.error || 'Failed to attach file');
-  } catch (err) {
-    console.error('uploadEvaluationAttachment error:', err.message);
-    throw err;
-  }
-}
-
-export function getPdfReportUrl(evaluationId, download = false) {
-  return `${API_BASE}/evaluations/${evaluationId}/report/pdf${download ? '?download=true' : ''}`;
-}
-
-export function getDocxReportUrl(evaluationId) {
-  return `${API_BASE}/evaluations/${evaluationId}/report/docx`;
-}
-
-
