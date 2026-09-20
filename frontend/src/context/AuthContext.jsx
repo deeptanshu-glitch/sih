@@ -1,105 +1,149 @@
-import React, { createContext, useContext, useState } from 'react';
-
-/**
- * 4 Distinct User Roles:
- * 1. 'applicant' - Manufacturer / Applicant
- * 2. 'evaluator' - Legal Metrology Officer / Evaluator
- * 3. 'reviewer'  - Reviewer / Approving Authority
- * 4. 'admin'     - Administrator
- */
-
-export const USER_PERSONAS = {
-  applicant: {
-    id: 'usr-applicant-01',
-    role: 'applicant',
-    roleTitle: 'Applicant / Manufacturer',
-    name: 'Rajesh Sharma',
-    organization: 'Essae-Teraoka Weighing Systems Pvt Ltd',
-    email: 'rajesh.sharma@essae.example.com',
-    licenseNumber: 'IND/LM/2026/MFG-001',
-    avatar: 'RS',
-    badgeColor: 'bg-emerald-900/60 text-emerald-300 border-emerald-700',
-    defaultPath: 'applicant',
-  },
-  evaluator: {
-    id: 'usr-evaluator-01',
-    role: 'evaluator',
-    roleTitle: 'Legal Metrology Officer',
-    name: 'Er. Sunita Verma',
-    organization: 'National Metrology Laboratory / Legal Metrology Wing',
-    email: 's.verma@legalmetrology.gov.in',
-    designation: 'Senior Metrological Evaluation Officer',
-    avatar: 'SV',
-    badgeColor: 'bg-blue-900/60 text-blue-300 border-blue-700',
-    defaultPath: 'evaluator',
-  },
-  reviewer: {
-    id: 'usr-reviewer-01',
-    role: 'reviewer',
-    roleTitle: 'Reviewer / Approving Authority',
-    name: 'Dr. Anand Deshmukh',
-    organization: 'Directorate of Legal Metrology, GoI',
-    email: 'anand.deshmukh@nic.in',
-    designation: 'Joint Director & Approving Authority',
-    avatar: 'AD',
-    badgeColor: 'bg-purple-900/60 text-purple-300 border-purple-700',
-    defaultPath: 'reviewer',
-  },
-  admin: {
-    id: 'usr-admin-01',
-    role: 'admin',
-    roleTitle: 'System Administrator',
-    name: 'Kavita Menon',
-    organization: 'Ministry of Consumer Affairs & Metrology ICT Cell',
-    email: 'admin.nawi@gov.in',
-    designation: 'Chief Systems Administrator',
-    avatar: 'KM',
-    badgeColor: 'bg-amber-900/60 text-amber-300 border-amber-700',
-    defaultPath: 'admin',
-  },
-};
+import React, { createContext, useContext, useState, useEffect } from 'react';
 
 const AuthContext = createContext(null);
 
+async function parseResponse(response) {
+  const contentType = response.headers.get('content-type');
+  if (contentType && contentType.includes('application/json')) {
+    try {
+      return await response.json();
+    } catch (e) {
+      throw new Error('Invalid JSON response from backend server.');
+    }
+  }
+  const text = await response.text();
+  throw new Error(text || `Backend server returned HTTP status ${response.status}`);
+}
+
 export function AuthProvider({ children }) {
-  const [currentRole, setCurrentRole] = useState(() => {
-    return localStorage.getItem('nawi_active_role') || 'applicant';
+  const [token, setToken] = useState(() => localStorage.getItem('nawi_jwt_token') || null);
+  const [user, setUser] = useState(() => {
+    const saved = localStorage.getItem('nawi_user_data');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {
+        // invalid JSON
+      }
+    }
+    return null;
   });
 
-  const currentUser = USER_PERSONAS[currentRole] || USER_PERSONAS.applicant;
+  const isAuthenticated = !!token && !!user;
 
-  const switchRole = (newRole) => {
-    if (USER_PERSONAS[newRole]) {
-      setCurrentRole(newRole);
-      localStorage.setItem('nawi_active_role', newRole);
+  const currentRole = user?.role ? (user.role === 'evaluator' ? 'engineer' : user.role) : 'guest';
+
+  // Format user display attributes based on authenticated user data
+  const currentUser = user
+    ? {
+        ...user,
+        roleTitle:
+          user.role === 'admin'
+            ? 'System Administrator'
+            : user.role === 'reviewer'
+            ? 'Reviewer / Approving Authority'
+            : 'Metrological Test Engineer',
+        avatar: user.name
+          ? user.name
+              .split(' ')
+              .map((n) => n[0])
+              .join('')
+              .toUpperCase()
+              .slice(0, 2)
+          : 'U',
+      }
+    : null;
+
+  const login = async (email, password) => {
+    let response;
+    try {
+      response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+    } catch (err) {
+      throw new Error('Unable to connect to backend server. Please check your network or ensure backend server is running on port 5000.');
     }
+
+    const data = await parseResponse(response);
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || 'Login failed');
+    }
+
+    const { token: jwtToken, user: userData } = data;
+    setToken(jwtToken);
+    setUser(userData);
+
+    localStorage.setItem('nawi_jwt_token', jwtToken);
+    localStorage.setItem('nawi_user_data', JSON.stringify(userData));
+
+    return userData;
+  };
+
+  const signup = async (formData) => {
+    let response;
+    try {
+      response = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
+      });
+    } catch (err) {
+      throw new Error('Unable to connect to backend server. Please check your network or ensure backend server is running on port 5000.');
+    }
+
+    const data = await parseResponse(response);
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || 'Registration failed');
+    }
+
+    const { token: jwtToken, user: userData } = data;
+    setToken(jwtToken);
+    setUser(userData);
+
+    localStorage.setItem('nawi_jwt_token', jwtToken);
+    localStorage.setItem('nawi_user_data', JSON.stringify(userData));
+
+    return userData;
+  };
+
+  const logout = () => {
+    setToken(null);
+    setUser(null);
+    localStorage.removeItem('nawi_jwt_token');
+    localStorage.removeItem('nawi_user_data');
+    localStorage.removeItem('nawi_active_role');
   };
 
   const hasPermission = (permission) => {
+    if (!isAuthenticated) return false;
+    const role = currentRole;
+
     switch (permission) {
       case 'CREATE_APPLICATION':
       case 'EDIT_DRAFT':
       case 'SUBMIT_APPLICATION':
       case 'RESPOND_CORRECTION':
-        return currentRole === 'applicant';
-
       case 'PERFORM_TESTS':
       case 'ENTER_OBSERVATIONS':
       case 'SUBMIT_EVALUATION':
       case 'REQUEST_EVALUATOR_CORRECTION':
-        return currentRole === 'evaluator';
+        return role === 'engineer' || role === 'applicant';
 
       case 'APPROVE_APPLICATION':
       case 'REJECT_APPLICATION':
       case 'REQUEST_REVIEWER_CORRECTION':
       case 'SIGN_REPORT':
-        return currentRole === 'reviewer';
+        return role === 'reviewer';
 
       case 'MANAGE_USERS':
       case 'MANAGE_RULES':
       case 'SYSTEM_CONFIG':
       case 'OVERSEE_ALL':
-        return currentRole === 'admin';
+        return role === 'admin';
 
       default:
         return false;
@@ -109,11 +153,15 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider
       value={{
+        token,
+        user,
+        isAuthenticated,
         currentRole,
         currentUser,
-        switchRole,
+        login,
+        signup,
+        logout,
         hasPermission,
-        allPersonas: USER_PERSONAS,
       }}
     >
       {children}

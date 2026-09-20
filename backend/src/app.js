@@ -7,6 +7,9 @@ import manufacturerRoutes from './routes/manufacturerRoutes.js';
 import instrumentRoutes from './routes/instrumentRoutes.js';
 import calculationRoutes from './routes/calculationRoutes.js';
 import evaluationRoutes from './routes/evaluationRoutes.js';
+import authRoutes from './routes/authRoutes.js';
+import attachmentRoutes from './routes/attachmentRoutes.js';
+import ruleConfigRoutes from './routes/ruleConfigRoutes.js';
 import errorHandler from './middleware/errorHandler.js';
 
 import path from 'path';
@@ -63,9 +66,12 @@ app.use('/reports', express.static(reportsDir));
 app.use('/uploads', express.static(uploadsDir));
 
 // 7. API Routes
+app.use('/api/auth', authRoutes);
 app.use('/api/manufacturers', manufacturerRoutes);
 app.use('/api/instruments', instrumentRoutes);
 app.use('/api/evaluations', evaluationRoutes);
+app.use('/api/compliance', ruleConfigRoutes);
+app.use('/api', attachmentRoutes);
 app.use('/api', calculationRoutes);
 
 // 7. Health Check Endpoint
