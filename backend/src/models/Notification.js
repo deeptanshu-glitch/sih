@@ -3,15 +3,15 @@ import mongoose from 'mongoose';
 const notificationSchema = new mongoose.Schema(
   {
     recipient: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
-      required: true,
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
       index: true,
     },
     recipientRole: {
       type: String,
       enum: ['admin', 'manufacturer', 'inspector', 'approving_authority', 'reviewer', 'engineer', 'all'],
       default: 'all',
+      index: true,
     },
     type: {
       type: String,

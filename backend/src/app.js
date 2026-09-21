@@ -22,6 +22,7 @@ import ruleConfigRoutes from './routes/ruleConfigRoutes.js';
 import aiRoutes from './routes/aiRoutes.js';
 import publicRoutes from './routes/publicRoutes.js';
 import errorHandler from './middleware/errorHandler.js';
+import sanitizeInput from './middleware/sanitize.js';
 
 const app = express();
 
@@ -64,9 +65,10 @@ app.use(
   })
 );
 
-// 5. Body Parsing (10mb for attachments/photos)
+// 5. Body Parsing (10mb for attachments/photos) & NoSQL Query Sanitization
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(sanitizeInput);
 
 // 6. Static File Serving for Generated Reports & Uploads
 const reportsDir = path.resolve(process.cwd(), 'uploads', 'reports');

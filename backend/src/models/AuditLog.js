@@ -5,6 +5,7 @@ const auditLogSchema = new mongoose.Schema(
     userId: {
       type: String,
       default: null,
+      index: true,
     },
     userEmail: {
       type: String,
@@ -17,20 +18,52 @@ const auditLogSchema = new mongoose.Schema(
     userRole: {
       type: String,
       default: 'SYSTEM',
+      index: true,
     },
     action: {
       type: String,
       required: true,
       trim: true,
+      index: true,
+    },
+    actionType: {
+      type: String,
+      trim: true,
+      index: true,
+      default: 'status_change',
     },
     entity: {
       type: String,
       required: true,
       trim: true,
+      index: true,
     },
     entityId: {
       type: String,
       default: null,
+      index: true,
+    },
+    evaluationId: {
+      type: String,
+      default: null,
+      index: true,
+    },
+    previousStatus: {
+      type: String,
+      default: null,
+    },
+    newStatus: {
+      type: String,
+      default: null,
+    },
+    remarks: {
+      type: String,
+      default: '',
+    },
+    timestamp: {
+      type: Date,
+      default: Date.now,
+      index: true,
     },
     details: {
       type: mongoose.Schema.Types.Mixed,

@@ -436,12 +436,17 @@ export async function fetchNotifications() {
     });
     const data = await res.json();
     if (res.ok && data.success) {
-      return data;
+      return {
+        success: true,
+        unreadCount: data.unreadCount || 0,
+        notifications: data.data || [],
+        data: data.data || [],
+      };
     }
   } catch (err) {
     console.error('Failed to fetch notifications:', err.message);
   }
-  return { data: [], unreadCount: 0 };
+  return { success: false, data: [], notifications: [], unreadCount: 0 };
 }
 
 export async function markNotificationAsRead(id) {
@@ -453,6 +458,20 @@ export async function markNotificationAsRead(id) {
     return await res.json();
   } catch (err) {
     console.error('Failed to mark notification as read:', err.message);
+  }
+}
+
+export const markNotificationRead = markNotificationAsRead;
+
+export async function markAllNotificationsRead() {
+  try {
+    const res = await fetch(`${API_BASE}/notifications/all/read`, {
+      method: 'PATCH',
+      headers: getAuthHeaders(),
+    });
+    return await res.json();
+  } catch (err) {
+    console.error('Failed to mark all notifications as read:', err.message);
   }
 }
 
@@ -749,5 +768,25 @@ export async function updateVaultDocumentStatus(evaluationId, docId, lifecycleSt
   }
   return data.data;
 }
+
+// --------------------------------------------------------------------------
+// 10. Audit History & Role-Based Notifications APIs
+// --------------------------------------------------------------------------
+export async function fetchEvaluationAuditLogs(evaluationId) {
+  try {
+    const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/audit-logs`, {
+      headers: getAuthHeaders(),
+    });
+    const data = await res.json();
+    if (res.ok && data.success && Array.isArray(data.data)) {
+      return data.data;
+    }
+  } catch (err) {
+    console.warn('Failed to fetch evaluation audit logs:', err.message);
+  }
+  return [];
+}
+
+
 
 

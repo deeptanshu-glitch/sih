@@ -92,14 +92,34 @@ export async function createEvaluation(req, res, next) {
   }
 }
 
-// GET /api/evaluations (List with RBAC, Search, Status Filter & Pagination)
+// GET /api/evaluations (List with RBAC, Advanced Search, Filters & Pagination)
 export async function getEvaluations(req, res, next) {
   try {
     const page = parseInt(req.query.page, 10) || 1;
     const limit = parseInt(req.query.limit, 10) || 20;
     const skip = (page - 1) * limit;
 
-    const { status, instrumentId, evaluationType, search, myAssigned, unassigned, availablePool } = req.query;
+    const {
+      status,
+      instrumentId,
+      evaluationType,
+      search,
+      applicationNumber,
+      applicationId,
+      manufacturer,
+      manufacturerName,
+      model,
+      modelName,
+      accuracyClass,
+      dateFrom,
+      dateTo,
+      startDate,
+      endDate,
+      myAssigned,
+      unassigned,
+      availablePool,
+    } = req.query;
+
     const filter = {};
 
     // RBAC filtering
@@ -143,12 +163,76 @@ export async function getEvaluations(req, res, next) {
       filter.instrumentId = instrumentId;
     }
 
+    const appNo = applicationNumber || applicationId;
+    if (appNo && appNo.trim()) {
+      filter.applicationNumber = { $regex: appNo.trim(), $options: 'i' };
+    }
+
+    // Date range filter
+    const fromDate = dateFrom || startDate;
+    const toDate = dateTo || endDate;
+    if (fromDate || toDate) {
+      filter.createdAt = {};
+      if (fromDate) filter.createdAt.$gte = new Date(fromDate);
+      if (toDate) {
+        const dEnd = new Date(toDate);
+        dEnd.setHours(23, 59, 59, 999);
+        filter.createdAt.$lte = dEnd;
+      }
+    }
+
+    // Instrument-based filtering (model, manufacturer, accuracyClass)
+    const instFilters = {};
+    const mfgName = manufacturer || manufacturerName;
+    const mdlName = model || modelName;
+
+    if (accuracyClass && accuracyClass !== 'ALL' && accuracyClass !== 'all') {
+      instFilters.accuracyClass = accuracyClass;
+    }
+    if (mdlName && mdlName.trim()) {
+      instFilters.modelName = { $regex: mdlName.trim(), $options: 'i' };
+    }
+
+    if (Object.keys(instFilters).length > 0 || (mfgName && mfgName.trim())) {
+      let instQuery = { ...instFilters };
+      if (mfgName && mfgName.trim()) {
+        const matchingMfg = await mongoose.model('Manufacturer').find({
+          name: { $regex: mfgName.trim(), $options: 'i' },
+        }).select('_id');
+        const mfgIds = matchingMfg.map(m => m._id);
+        instQuery.$or = [
+          { manufacturerId: { $in: mfgIds } },
+          { manufacturerName: { $regex: mfgName.trim(), $options: 'i' } },
+        ];
+      }
+
+      const matchingInstruments = await Instrument.find(instQuery).select('_id');
+      const instrumentIds = matchingInstruments.map(i => i._id);
+      
+      if (filter.instrumentId) {
+        filter.instrumentId = { $in: instrumentIds.filter(id => id.toString() === filter.instrumentId.toString()) };
+      } else {
+        filter.instrumentId = { $in: instrumentIds };
+      }
+    }
+
+    // General search keyword
     if (search && search.trim()) {
-      filter.$or = [
-        { applicationNumber: new RegExp(search.trim(), 'i') },
-        { applicantName: new RegExp(search.trim(), 'i') },
-        { reportNumber: new RegExp(search.trim(), 'i') },
+      const searchRegex = new RegExp(search.trim(), 'i');
+      const searchOr = [
+        { applicationNumber: searchRegex },
+        { applicantName: searchRegex },
+        { applicantEmail: searchRegex },
+        { reportNumber: searchRegex },
       ];
+
+      if (filter.$or) {
+        filter.$and = filter.$and || [];
+        filter.$and.push({ $or: filter.$or }, { $or: searchOr });
+        delete filter.$or;
+      } else {
+        filter.$or = searchOr;
+      }
     }
 
     const [evaluations, total] = await Promise.all([
@@ -1039,4 +1123,73 @@ export async function updateVaultDocumentStatus(req, res, next) {
     next(err);
   }
 }
+
+// GET /api/evaluations/:id/audit-logs (Get full audit history for an evaluation)
+export async function getEvaluationAuditLogs(req, res, next) {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        error: `Invalid evaluation ID: ${id}`,
+      });
+    }
+
+    const evaluation = await Evaluation.findById(id).select('auditTrail applicationNumber status createdAt');
+    if (!evaluation) {
+      return res.status(404).json({
+        success: false,
+        error: `Evaluation with ID '${id}' not found`,
+      });
+    }
+
+    const AuditLog = (await import('../models/AuditLog.js')).default;
+    const dbLogs = await AuditLog.find({
+      $or: [
+        { evaluationId: id },
+        { entityId: id },
+      ],
+    })
+      .sort({ timestamp: -1 })
+      .lean();
+
+    // Format logs into unified timeline
+    const formattedLogs = (dbLogs && dbLogs.length > 0)
+      ? dbLogs.map(l => ({
+          id: l._id ? l._id.toString() : l.id,
+          action: l.action,
+          actionType: l.actionType || 'status_change',
+          performedBy: l.userName || l.userEmail || 'Authorized Officer',
+          role: l.userRole || 'SYSTEM',
+          userId: l.userId,
+          timestamp: l.timestamp || l.createdAt,
+          previousStatus: l.previousStatus,
+          newStatus: l.newStatus,
+          remarks: l.remarks || l.details?.remarks || l.details?.notes || (typeof l.details === 'string' ? l.details : ''),
+          details: l.details,
+          status: l.status || 'SUCCESS',
+        }))
+      : (evaluation.auditTrail || []).map((t, idx) => ({
+          id: `trail-${idx}`,
+          action: t.action,
+          actionType: t.action.toLowerCase().includes('submit') ? 'submission' : t.action.toLowerCase().includes('assign') ? 'assignment' : t.action.toLowerCase().includes('approve') ? 'approval' : 'status_change',
+          performedBy: t.performedBy || 'System Officer',
+          role: t.role || 'USER',
+          timestamp: t.timestamp,
+          remarks: t.details || '',
+          details: t.details,
+          status: 'SUCCESS',
+        })).reverse();
+
+    return res.status(200).json({
+      success: true,
+      count: formattedLogs.length,
+      data: formattedLogs,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 

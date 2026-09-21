@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import NotificationBell from '../common/NotificationBell';
 
 export default function HorizontalNavbar({
   activeTab,
@@ -206,9 +207,14 @@ export default function HorizontalNavbar({
             })}
           </div>
 
-          {/* Right-Aligned Controls: Language Selector & Sign In / Role Profile */}
-          <div className="flex items-center gap-3 ml-auto" ref={profileRef}>
+          {/* Right-Aligned Controls: Notifications, Language Selector & Role Profile */}
+          <div className="flex items-center gap-2 sm:gap-3 ml-auto" ref={profileRef}>
             
+            {/* Notification Bell Dropdown */}
+            <div className="bg-white/10 rounded-lg">
+              <NotificationBell />
+            </div>
+
             {/* Language Selector Dropdown (White Box) */}
             <div className="flex items-center gap-1.5">
               <Languages className="w-3.5 h-3.5 text-blue-200 hidden sm:inline" />

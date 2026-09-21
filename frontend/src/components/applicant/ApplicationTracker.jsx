@@ -13,7 +13,10 @@ import {
   Send,
   Building2,
   Scale,
-  ArrowUpDown
+  ArrowUpDown,
+  SlidersHorizontal,
+  RotateCcw,
+  Calendar
 } from 'lucide-react';
 import StatusBadge from '../common/StatusBadge';
 import WorkflowTimeline from '../layout/WorkflowTimeline';
@@ -25,83 +28,256 @@ export default function ApplicationTracker({
   onOpenCorrectionModal,
   onOpenDetailsModal,
   filterStatus = 'ALL',
+  onFilterChange,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [appIdQuery, setAppIdQuery] = useState('');
+  const [manufacturerQuery, setManufacturerQuery] = useState('');
+  const [modelQuery, setModelQuery] = useState('');
   const [selectedStatus, setSelectedStatus] = useState(filterStatus);
   const [selectedClass, setSelectedClass] = useState('ALL');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [activeAppDetail, setActiveAppDetail] = useState(null);
+
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setAppIdQuery('');
+    setManufacturerQuery('');
+    setModelQuery('');
+    setSelectedStatus('ALL');
+    setSelectedClass('ALL');
+    setDateFrom('');
+    setDateTo('');
+  };
+
+  const hasActiveFilters = Boolean(
+    searchQuery ||
+    appIdQuery ||
+    manufacturerQuery ||
+    modelQuery ||
+    selectedStatus !== 'ALL' ||
+    selectedClass !== 'ALL' ||
+    dateFrom ||
+    dateTo
+  );
 
   const filteredApps = applications.filter((app) => {
     const inst = app.instrument || app;
-    const matchesSearch =
-      (app.modelName || inst.modelName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (app.applicationId || app.id || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (app.manufacturerName || inst.manufacturerId?.name || '').toLowerCase().includes(searchQuery.toLowerCase());
+    const model = (app.modelName || inst.modelName || '').toLowerCase();
+    const id = (app.applicationId || app.id || app._id || '').toLowerCase();
+    const mfg = (app.manufacturerName || inst.manufacturerId?.name || '').toLowerCase();
+    const lic = (app.licenseNumber || '').toLowerCase();
 
-    const matchesStatus =
-      selectedStatus === 'ALL' ||
-      (selectedStatus === 'SUBMITTED' && app.status === 'SUBMITTED') ||
-      (selectedStatus === 'DRAFT' && app.status === 'DRAFT') ||
-      (selectedStatus === 'UNDER_EVALUATION' && (app.status === 'UNDER_EVALUATION' || app.status === 'IN_PROGRESS')) ||
-      (selectedStatus === 'UNDER_REVIEW' && app.status === 'UNDER_REVIEW') ||
-      (selectedStatus === 'CORRECTION_REQUIRED' && app.status === 'CORRECTION_REQUIRED') ||
-      (selectedStatus === 'APPROVED' && (app.status === 'APPROVED' || app.status === 'PASS')) ||
-      (selectedStatus === 'REJECTED' && (app.status === 'REJECTED' || app.status === 'FAIL'));
+    // General search box query
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      if (!model.includes(q) && !id.includes(q) && !mfg.includes(q) && !lic.includes(q)) {
+        return false;
+      }
+    }
 
-    const matchesClass =
-      selectedClass === 'ALL' ||
-      (inst.accuracyClass === selectedClass);
+    // Specific Application ID filter
+    if (appIdQuery && !id.includes(appIdQuery.toLowerCase())) {
+      return false;
+    }
 
-    return matchesSearch && matchesStatus && matchesClass;
+    // Specific Manufacturer filter
+    if (manufacturerQuery && !mfg.includes(manufacturerQuery.toLowerCase())) {
+      return false;
+    }
+
+    // Specific Model filter
+    if (modelQuery && !model.includes(modelQuery.toLowerCase())) {
+      return false;
+    }
+
+    // Status filter
+    if (selectedStatus !== 'ALL') {
+      if (selectedStatus === 'UNDER_EVALUATION') {
+        if (app.status !== 'UNDER_EVALUATION' && app.status !== 'IN_PROGRESS') return false;
+      } else if (selectedStatus === 'UNDER_REVIEW') {
+        if (app.status !== 'UNDER_REVIEW' && app.status !== 'PENDING_REVIEW') return false;
+      } else if (selectedStatus === 'APPROVED') {
+        if (app.status !== 'APPROVED' && app.status !== 'PASS') return false;
+      } else if (selectedStatus === 'REJECTED') {
+        if (app.status !== 'REJECTED' && app.status !== 'FAIL') return false;
+      } else if (app.status !== selectedStatus) {
+        return false;
+      }
+    }
+
+    // Accuracy Class filter
+    if (selectedClass !== 'ALL') {
+      const accClass = (inst.accuracyClass || '').toString().toUpperCase();
+      if (accClass !== selectedClass.toUpperCase()) return false;
+    }
+
+    // Date Range filters
+    const appDate = new Date(app.createdAt || Date.now());
+    if (dateFrom) {
+      const fromDate = new Date(dateFrom);
+      fromDate.setHours(0, 0, 0, 0);
+      if (appDate < fromDate) return false;
+    }
+    if (dateTo) {
+      const toDate = new Date(dateTo);
+      toDate.setHours(23, 59, 59, 999);
+      if (appDate > toDate) return false;
+    }
+
+    return true;
   });
 
   return (
     <div className="space-y-4">
-      {/* Top Search & Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#D9E0EA] bg-white p-3 shadow-xs">
-        <div className="relative flex-1 min-w-[240px]">
-          <Search className="absolute left-3 top-2.5 w-4 h-4 text-[#667085]" />
-          <input
-            type="text"
-            placeholder="Search by Model Name, Application ID, or License..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] pl-9 pr-3 py-1.5 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
-          />
-        </div>
-
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 text-xs text-[#667085]">
-            <Filter className="w-3.5 h-3.5 text-[#0B3A82]" />
-            <span>Status:</span>
+      {/* Search & Advanced Filters Container */}
+      <div className="rounded-md border border-[#D9E0EA] bg-white p-3 shadow-xs space-y-3">
+        {/* Main Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative flex-1 min-w-[240px]">
+            <Search className="absolute left-3 top-2.5 w-4 h-4 text-[#667085]" />
+            <input
+              type="text"
+              placeholder="Quick search by Model, App ID, Manufacturer, or License..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full rounded border border-[#D9E0EA] bg-[#F5F7FA] pl-9 pr-3 py-1.5 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden"
+            />
           </div>
-          <select
-            value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
-            className="rounded border border-[#D9E0EA] bg-[#F5F7FA] px-2.5 py-1.5 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden font-medium"
-          >
-            <option value="ALL">All Statuses ({applications.length})</option>
-            <option value="DRAFT">Draft</option>
-            <option value="SUBMITTED">Submitted</option>
-            <option value="UNDER_EVALUATION">Under Evaluation</option>
-            <option value="UNDER_REVIEW">Under Review</option>
-            <option value="CORRECTION_REQUIRED">Correction Required</option>
-            <option value="APPROVED">Approved</option>
-            <option value="REJECTED">Rejected</option>
-          </select>
 
-          <select
-            value={selectedClass}
-            onChange={(e) => setSelectedClass(e.target.value)}
-            className="rounded border border-[#D9E0EA] bg-[#F5F7FA] px-2.5 py-1.5 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden font-medium"
-          >
-            <option value="ALL">All Classes</option>
-            <option value="I">Class I (Special)</option>
-            <option value="II">Class II (High)</option>
-            <option value="III">Class III (Medium)</option>
-            <option value="IIII">Class IIII (Ordinary)</option>
-          </select>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 text-xs text-[#667085]">
+              <Filter className="w-3.5 h-3.5 text-[#0B3A82]" />
+              <span className="hidden sm:inline">Status:</span>
+            </div>
+            <select
+              value={selectedStatus}
+              onChange={(e) => setSelectedStatus(e.target.value)}
+              className="rounded border border-[#D9E0EA] bg-[#F5F7FA] px-2.5 py-1.5 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden font-medium"
+            >
+              <option value="ALL">All Statuses ({applications.length})</option>
+              <option value="DRAFT">Draft</option>
+              <option value="SUBMITTED">Submitted</option>
+              <option value="UNDER_EVALUATION">Under Evaluation</option>
+              <option value="UNDER_REVIEW">Under Review / Pending</option>
+              <option value="CORRECTION_REQUIRED">Correction Required</option>
+              <option value="APPROVED">Approved / Passed</option>
+              <option value="REJECTED">Rejected</option>
+            </select>
+
+            <select
+              value={selectedClass}
+              onChange={(e) => setSelectedClass(e.target.value)}
+              className="rounded border border-[#D9E0EA] bg-[#F5F7FA] px-2.5 py-1.5 text-xs text-[#172033] focus:border-[#0B3A82] focus:bg-white focus:outline-hidden font-medium"
+            >
+              <option value="ALL">All Accuracy Classes</option>
+              <option value="I">Class I (Special)</option>
+              <option value="II">Class II (High)</option>
+              <option value="III">Class III (Medium)</option>
+              <option value="IIII">Class IIII (Ordinary)</option>
+            </select>
+
+            <button
+              onClick={() => setShowAdvanced(!showAdvanced)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold border transition-all ${
+                showAdvanced || hasActiveFilters
+                  ? 'bg-blue-50 text-[#0B3A82] border-blue-300'
+                  : 'bg-[#F5F7FA] text-[#667085] border-[#D9E0EA] hover:text-[#172033]'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>{showAdvanced ? 'Hide Filters' : 'Advanced Filters'}</span>
+              {hasActiveFilters && (
+                <span className="w-2 h-2 rounded-full bg-[#0B3A82]" />
+              )}
+            </button>
+          </div>
         </div>
+
+        {/* Expanded Advanced Filters Panel */}
+        {showAdvanced && (
+          <div className="pt-3 border-t border-[#D9E0EA] grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 bg-[#F8FAFC] p-3 rounded border border-slate-200">
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-[#0B3A82] mb-1">
+                Application ID
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. OIML-2026-..."
+                value={appIdQuery}
+                onChange={(e) => setAppIdQuery(e.target.value)}
+                className="w-full rounded border border-[#D9E0EA] bg-white px-2.5 py-1.5 text-xs text-[#172033] focus:border-[#0B3A82] focus:outline-hidden"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-[#0B3A82] mb-1">
+                Manufacturer
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Essae, Wenslen..."
+                value={manufacturerQuery}
+                onChange={(e) => setManufacturerQuery(e.target.value)}
+                className="w-full rounded border border-[#D9E0EA] bg-white px-2.5 py-1.5 text-xs text-[#172033] focus:border-[#0B3A82] focus:outline-hidden"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-[#0B3A82] mb-1">
+                Model Name / Code
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. DS-215, IND-SCALE..."
+                value={modelQuery}
+                onChange={(e) => setModelQuery(e.target.value)}
+                className="w-full rounded border border-[#D9E0EA] bg-white px-2.5 py-1.5 text-xs text-[#172033] focus:border-[#0B3A82] focus:outline-hidden"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-[#0B3A82] mb-1 flex items-center gap-1">
+                <Calendar className="w-3 h-3 text-[#0B3A82]" />
+                Filing Date Range
+              </label>
+              <div className="flex items-center gap-1">
+                <input
+                  type="date"
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                  className="w-1/2 rounded border border-[#D9E0EA] bg-white px-1.5 py-1 text-[11px] text-[#172033] focus:border-[#0B3A82] focus:outline-hidden"
+                  title="From Date"
+                />
+                <span className="text-slate-400 text-xs">-</span>
+                <input
+                  type="date"
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                  className="w-1/2 rounded border border-[#D9E0EA] bg-white px-1.5 py-1 text-[11px] text-[#172033] focus:border-[#0B3A82] focus:outline-hidden"
+                  title="To Date"
+                />
+              </div>
+            </div>
+
+            {hasActiveFilters && (
+              <div className="col-span-full flex items-center justify-between pt-1">
+                <span className="text-[11px] text-slate-500">
+                  Showing <span className="font-bold text-[#0B3A82]">{filteredApps.length}</span> of {applications.length} statutory records
+                </span>
+                <button
+                  onClick={handleResetFilters}
+                  className="flex items-center gap-1 text-[11px] font-bold text-red-700 hover:text-red-800 bg-white border border-red-200 px-2.5 py-1 rounded transition-all"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reset All Filters
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Official Government Data Table */}

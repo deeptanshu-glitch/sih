@@ -18,6 +18,7 @@ import {
   getVaultDocuments,
   addVaultDocument,
   updateVaultDocumentStatus,
+  getEvaluationAuditLogs,
 } from '../controllers/evaluationController.js';
 import {
   generateReport,
@@ -72,6 +73,7 @@ router.post('/:id/approve', authorize('approving_authority', 'reviewer', 'admin'
 router.post('/:id/reject', authorize('approving_authority', 'reviewer', 'admin'), rejectApplication);
 router.post('/:id/request-correction', authorize('approving_authority', 'reviewer', 'admin'), requestCorrection);
 router.post('/:id/correction-response', authorize('manufacturer', 'applicant', 'admin'), submitCorrectionResponse);
+router.get('/:id/audit-logs', getEvaluationAuditLogs);
 
 // 2. Report Endpoints
 router.route('/:id/generate-report')
