@@ -11,7 +11,14 @@ let server;
 
 // Connect to MongoDB & start server
 connectDB()
-  .then(() => {
+  .then(async () => {
+    try {
+      const { seedInitialData } = await import('./utils/seedDatabase.js');
+      await seedInitialData();
+    } catch (e) {
+      console.warn('Seeder skipped:', e.message);
+    }
+
     server = app.listen(PORT, () => {
       console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
     });
