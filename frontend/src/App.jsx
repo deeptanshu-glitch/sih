@@ -12,6 +12,7 @@ import LoginPage from './components/auth/LoginPage';
 import SignupPage from './components/auth/SignupPage';
 import InstrumentRegistry from './components/common/InstrumentRegistry';
 import AiMetrologyAssistant from './components/common/AiMetrologyAssistant';
+import PublicVerificationPage from './components/public/PublicVerificationPage';
 
 // Role Views
 import ApplicantDashboard from './components/applicant/ApplicantDashboard';
@@ -74,6 +75,12 @@ import {
 function MainAppContent() {
   const { currentRole, currentUser, isAuthenticated, loading: authLoading, logout } = useAuth();
   const [authScreen, setAuthScreen] = useState('login'); // 'login' | 'signup'
+  const [isPublicVerifyMode, setIsPublicVerifyMode] = useState(() => {
+    return (
+      window.location.pathname.startsWith('/verify') ||
+      window.location.search.includes('verify=')
+    );
+  });
 
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
@@ -97,6 +104,16 @@ function MainAppContent() {
   const [activeTestId, setActiveTestId] = useState('accuracy');
   const [isSummaryActive, setIsSummaryActive] = useState(false);
   const [testResults, setTestResults] = useState({});
+
+  useEffect(() => {
+    const handleLocationCheck = () => {
+      if (window.location.pathname.startsWith('/verify') || window.location.search.includes('verify=')) {
+        setIsPublicVerifyMode(true);
+      }
+    };
+    window.addEventListener('popstate', handleLocationCheck);
+    return () => window.removeEventListener('popstate', handleLocationCheck);
+  }, []);
 
   // Reset view state on verified role change
   useEffect(() => {
@@ -219,6 +236,18 @@ function MainAppContent() {
     }
   };
 
+  // 0. Standalone Public Verification Portal Route (Isolated from Auth Dashboard)
+  if (isPublicVerifyMode) {
+    return (
+      <PublicVerificationPage
+        onBackToPortal={() => {
+          setIsPublicVerifyMode(false);
+          window.history.pushState({}, '', '/');
+        }}
+      />
+    );
+  }
+
   // If auth state is initializing, show GIGW session loader
   if (authLoading) {
     return (
@@ -239,7 +268,7 @@ function MainAppContent() {
     return (
       <div className="min-h-screen bg-[#F0F4F8] flex flex-col justify-between font-sans">
         <div>
-          <GovUtilityBar />
+          <GovUtilityBar onNavigateVerify={() => setIsPublicVerifyMode(true)} />
           <GovMainHeader isMobileNavOpen={false} setIsMobileNavOpen={() => {}} onOpenReport={() => {}} />
           <TricolorBar />
         </div>
@@ -253,6 +282,7 @@ function MainAppContent() {
           ) : (
             <LoginPage
               onSwitchToSignup={() => setAuthScreen('signup')}
+              onNavigateToVerify={() => setIsPublicVerifyMode(true)}
               onSuccess={() => {}}
             />
           )}
@@ -558,7 +588,10 @@ function MainAppContent() {
   return (
     <div className="min-h-screen bg-[#F9F9F9] flex flex-col font-sans text-slate-800">
       {/* 1. Government Utility Bar (Super Header) */}
-      <GovUtilityBar onNavigateHome={() => setActiveTab('dashboard')} />
+      <GovUtilityBar
+        onNavigateHome={() => setActiveTab('dashboard')}
+        onNavigateVerify={() => setIsPublicVerifyMode(true)}
+      />
 
       {/* 2. Main Branding Header (Pure White Background) */}
       <GovMainHeader />

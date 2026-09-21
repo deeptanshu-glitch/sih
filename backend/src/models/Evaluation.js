@@ -200,11 +200,41 @@ const evaluationSchema = new mongoose.Schema(
         uploadedAt: { type: Date, default: Date.now },
       },
     ],
+    documents: [
+      {
+        documentType: { type: String, required: true },
+        version: { type: String, default: '1.0' },
+        uploaderId: { type: mongoose.Schema.Types.Mixed, default: null },
+        uploaderName: { type: String, default: 'Authorized Officer' },
+        uploadDate: { type: Date, default: Date.now },
+        fileName: { type: String, default: '' },
+        fileUrl: { type: String, required: true },
+        fileSize: { type: Number, default: 0 },
+        lifecycleStatus: {
+          type: String,
+          enum: ['DRAFT', 'SUBMITTED', 'VERIFIED', 'SUPERSEDED', 'ARCHIVED'],
+          default: 'VERIFIED',
+        },
+        notes: { type: String, default: '' },
+      },
+    ],
     reportFiles: {
       pdfUrl: { type: String, default: null },
       docxUrl: { type: String, default: null },
       reportNumber: { type: String, default: null },
       generatedAt: { type: Date, default: null },
+    },
+    digitalSignature: {
+      signedBy: { type: String, default: null },
+      signatureHash: { type: String, default: null },
+      signedAt: { type: Date, default: null },
+      certificateSerial: { type: String, default: null },
+      timestampAuthority: { type: String, default: null },
+      status: {
+        type: String,
+        enum: ['Pending', 'Signed'],
+        default: 'Pending',
+      },
     },
     signedBy: {
       name: { type: String, default: null },

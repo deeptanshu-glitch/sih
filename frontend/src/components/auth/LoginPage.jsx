@@ -122,7 +122,7 @@ export default function LoginPage({ onNavigateToSignup, onSwitchToSignup, onSucc
             </button>
           </form>
 
-          <div className="mt-6 border-t border-[#D9E0EA] pt-4 text-center">
+          <div className="mt-6 border-t border-[#D9E0EA] pt-4 text-center space-y-2">
             <p className="text-xs text-[#667085]">
               Don't have an authorized user account?{' '}
               <button
@@ -133,6 +133,17 @@ export default function LoginPage({ onNavigateToSignup, onSwitchToSignup, onSucc
                 Register New User Account
               </button>
             </p>
+
+            <div className="pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={onNavigateToVerify || (() => { window.location.href = '/?verify=1'; })}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#003366] hover:text-blue-900 cursor-pointer bg-blue-50/80 hover:bg-blue-100/80 px-3 py-1.5 rounded-lg border border-blue-200 transition-all"
+              >
+                <Scale className="w-3.5 h-3.5 text-[#003366]" />
+                Public Certificate & QR Verification Portal
+              </button>
+            </div>
           </div>
         </div>
 

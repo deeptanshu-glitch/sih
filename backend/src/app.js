@@ -20,6 +20,7 @@ import notificationRoutes from './routes/notificationRoutes.js';
 import attachmentRoutes from './routes/attachmentRoutes.js';
 import ruleConfigRoutes from './routes/ruleConfigRoutes.js';
 import aiRoutes from './routes/aiRoutes.js';
+import publicRoutes from './routes/publicRoutes.js';
 import errorHandler from './middleware/errorHandler.js';
 
 const app = express();
@@ -85,6 +86,7 @@ app.use('/api/evaluations', evaluationRoutes);
 app.use('/api/applications', evaluationRoutes); // Alias for clarity
 app.use('/api/compliance', ruleConfigRoutes);
 app.use('/api/ai', aiRoutes);
+app.use('/api/public', publicRoutes);
 app.use('/api', attachmentRoutes);
 app.use('/api', calculationRoutes);
 

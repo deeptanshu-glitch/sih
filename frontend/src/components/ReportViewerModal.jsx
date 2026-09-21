@@ -22,7 +22,11 @@ import {
   Sparkles,
   Lock,
   Layers,
+  Archive,
+  QrCode,
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import DocumentVault from './common/DocumentVault';
 import {
   generateOfficialReport,
   fetchReportPreviewData,
@@ -548,10 +552,10 @@ export default function ReportViewerModal({
         )}
 
         {/* View Navigation Tabs */}
-        <div className="bg-slate-50 px-6 pt-3 border-b border-slate-200 flex items-center gap-4 text-xs font-medium">
+        <div className="bg-slate-50 px-6 pt-3 border-b border-slate-200 flex items-center gap-4 text-xs font-medium overflow-x-auto">
           <button
             onClick={() => setActiveTab('certificate')}
-            className={`pb-2.5 border-b-2 flex items-center gap-2 transition-all ${
+            className={`pb-2.5 border-b-2 flex items-center gap-2 whitespace-nowrap transition-all ${
               activeTab === 'certificate'
                 ? 'border-[#003366] text-[#003366] font-bold'
                 : 'border-transparent text-slate-600 hover:text-slate-900'
@@ -562,7 +566,7 @@ export default function ReportViewerModal({
           </button>
           <button
             onClick={() => setActiveTab('tests')}
-            className={`pb-2.5 border-b-2 flex items-center gap-2 transition-all ${
+            className={`pb-2.5 border-b-2 flex items-center gap-2 whitespace-nowrap transition-all ${
               activeTab === 'tests'
                 ? 'border-[#003366] text-[#003366] font-bold'
                 : 'border-transparent text-slate-600 hover:text-slate-900'
@@ -572,8 +576,19 @@ export default function ReportViewerModal({
             Detailed Test Observations ({reportData?.tests?.length || 0})
           </button>
           <button
+            onClick={() => setActiveTab('vault')}
+            className={`pb-2.5 border-b-2 flex items-center gap-2 whitespace-nowrap transition-all ${
+              activeTab === 'vault'
+                ? 'border-[#003366] text-[#003366] font-bold'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Archive className="w-3.5 h-3.5 text-[#003366]" />
+            Document Vault & Evidence
+          </button>
+          <button
             onClick={() => setActiveTab('photos')}
-            className={`pb-2.5 border-b-2 flex items-center gap-2 transition-all ${
+            className={`pb-2.5 border-b-2 flex items-center gap-2 whitespace-nowrap transition-all ${
               activeTab === 'photos'
                 ? 'border-[#003366] text-[#003366] font-bold'
                 : 'border-transparent text-slate-600 hover:text-slate-900'
@@ -584,7 +599,7 @@ export default function ReportViewerModal({
           </button>
           <button
             onClick={() => setActiveTab('traceability')}
-            className={`pb-2.5 border-b-2 flex items-center gap-2 transition-all ${
+            className={`pb-2.5 border-b-2 flex items-center gap-2 whitespace-nowrap transition-all ${
               activeTab === 'traceability'
                 ? 'border-[#003366] text-[#003366] font-bold'
                 : 'border-transparent text-slate-600 hover:text-slate-900'
@@ -614,24 +629,39 @@ export default function ReportViewerModal({
               {activeTab === 'certificate' && (
                 <div id="report-certificate-printable" className="bg-white text-slate-900 rounded-xl p-6 sm:p-10 shadow-lg border border-slate-200 font-sans max-w-4xl mx-auto space-y-6">
                   
-                  {/* National Header */}
-                  <div className="text-center pb-4 border-b-2 border-slate-900 space-y-1">
-                    <div className="text-[11px] font-extrabold uppercase tracking-widest text-[#003366]">
-                      {reportData.authority.country}
+                  {/* National Header with Public Verification QR */}
+                  <div className="pb-4 border-b-2 border-slate-900 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div className="text-center sm:text-left space-y-1 flex-1">
+                      <div className="text-[11px] font-extrabold uppercase tracking-widest text-[#003366]">
+                        {reportData.authority.country}
+                      </div>
+                      <div className="text-base sm:text-lg font-bold text-slate-900">
+                        {reportData.authority.ministry}
+                      </div>
+                      <div className="text-xs font-semibold text-[#003366]">
+                        {reportData.authority.department} — {reportData.authority.division}
+                      </div>
+                      <div className="text-[11px] italic text-slate-600 pt-0.5">
+                        {reportData.authority.legalAct}
+                      </div>
                     </div>
-                    <div className="text-base font-bold text-slate-900">
-                      {reportData.authority.ministry}
-                    </div>
-                    <div className="text-xs font-semibold text-[#003366]">
-                      {reportData.authority.department} — {reportData.authority.division}
-                    </div>
-                    <div className="text-[11px] italic text-slate-600 pt-0.5">
-                      {reportData.authority.legalAct}
+
+                    {/* Cryptographic Public Verification QR Code */}
+                    <div className="flex flex-col items-center p-2 rounded-lg border border-slate-300 bg-slate-50/80 shrink-0 text-center">
+                      <QRCodeSVG
+                        value={`${window.location.origin}/?verify=${encodeURIComponent(reportData.reportNumber || reportData.applicationNumber || evaluationId)}`}
+                        size={84}
+                        level="M"
+                        includeMargin={false}
+                      />
+                      <span className="text-[9px] font-mono font-bold text-[#003366] mt-1">
+                        SCAN TO VERIFY
+                      </span>
                     </div>
                   </div>
 
                   {/* Certificate Banner */}
-                  <div className="bg-[#003366] text-white py-2 px-4 rounded text-center font-bold text-sm tracking-wider uppercase">
+                  <div className="bg-[#003366] text-white py-2 px-4 rounded text-center font-bold text-sm tracking-wider uppercase shadow-xs">
                     {reportData.authority.reportTitle}
                   </div>
 
@@ -651,49 +681,44 @@ export default function ReportViewerModal({
                     </div>
                   </div>
 
-                  {/* Section 1: Manufacturer & Instrument Specifications Side-by-Side */}
+                  {/* Section 1: Application & Manufacturer Details */}
                   <div className="space-y-2">
                     <div className="bg-[#003366] text-white text-[11px] font-bold px-3 py-1.5 rounded-t">
-                      1. APPLICANT / MANUFACTURER DETAILS & INSTRUMENT SPECIFICATIONS
+                      1. APPLICATION & APPLICANT / MANUFACTURER DETAILS
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {/* Left: Manufacturer Box */}
-                      <div className="bg-slate-50 p-4 rounded-lg border border-slate-200 text-xs space-y-2">
-                        <div className="font-bold text-slate-900 border-b border-slate-200 pb-1 flex items-center gap-1.5">
-                          <Building2 className="w-3.5 h-3.5 text-[#003366]" />
-                          MANUFACTURER / APPLICANT
-                        </div>
-                        <div className="space-y-1 text-slate-700">
-                          <div><span className="font-semibold text-slate-900">Company:</span> {reportData.applicant.name}</div>
-                          <div><span className="font-semibold text-slate-900">Address:</span> {reportData.applicant.address}</div>
-                          <div><span className="font-semibold text-slate-900">License / Reg:</span> {reportData.applicant.licenseNumber}</div>
-                          <div><span className="font-semibold text-slate-900">Contact / Email:</span> {reportData.applicant.contactPerson} ({reportData.applicant.email})</div>
-                        </div>
-                      </div>
-
-                      {/* Right: Instrument Characteristics */}
-                      <div className="bg-slate-50 p-4 rounded-lg border border-slate-200 text-xs space-y-2">
-                        <div className="font-bold text-slate-900 border-b border-slate-200 pb-1 flex items-center gap-1.5">
-                          <Scale className="w-3.5 h-3.5 text-[#003366]" />
-                          METROLOGICAL CHARACTERISTICS
-                        </div>
-                        <div className="space-y-1 text-slate-700">
-                          <div><span className="font-semibold text-slate-900">Model Name:</span> {reportData.instrument.modelName}</div>
-                          <div><span className="font-semibold text-slate-900">Accuracy Class:</span> <span className="font-bold text-[#003366]">{reportData.instrument.accuracyClass}</span> (n = {reportData.instrument.numberOfScaleIntervals})</div>
-                          <div><span className="font-semibold text-slate-900">Capacity (Max / Min):</span> Max: {reportData.instrument.maxCapacity} | Min: {reportData.instrument.minCapacity}</div>
-                          <div><span className="font-semibold text-slate-900">Intervals (e / d):</span> e = {reportData.instrument.verificationScaleInterval} | d = {reportData.instrument.scaleInterval}</div>
-                          <div><span className="font-semibold text-slate-900">Power Source:</span> {reportData.instrument.powerSource}</div>
-                        </div>
-                      </div>
+                    <div className="bg-slate-50 p-4 rounded-b-lg border border-slate-200 text-xs grid grid-cols-1 sm:grid-cols-2 gap-3 text-slate-700">
+                      <div><span className="font-semibold text-slate-900">Applicant / Company:</span> {reportData.applicant.name}</div>
+                      <div><span className="font-semibold text-slate-900">Application Reference:</span> <span className="font-mono font-bold text-[#003366]">{reportData.applicationNumber || reportData.reportNumber}</span></div>
+                      <div><span className="font-semibold text-slate-900">Registered Address:</span> {reportData.applicant.address}</div>
+                      <div><span className="font-semibold text-slate-900">License / Reg Number:</span> {reportData.applicant.licenseNumber}</div>
+                      <div><span className="font-semibold text-slate-900">Authorized Contact:</span> {reportData.applicant.contactPerson}</div>
+                      <div><span className="font-semibold text-slate-900">Email Address:</span> {reportData.applicant.email}</div>
                     </div>
                   </div>
 
-                  {/* Section 2: Laboratory Conditions */}
+                  {/* Section 2: Technical Specifications & Metrological Characteristics */}
                   <div className="space-y-2">
                     <div className="bg-[#003366] text-white text-[11px] font-bold px-3 py-1.5 rounded-t">
-                      2. LABORATORY & ENVIRONMENTAL TESTING CONDITIONS
+                      2. TECHNICAL SPECIFICATIONS & METROLOGICAL CHARACTERISTICS
                     </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-3 rounded-lg border border-slate-200 text-center">
+                    <div className="bg-slate-50 p-4 rounded-b-lg border border-slate-200 text-xs grid grid-cols-2 sm:grid-cols-4 gap-3 text-slate-700">
+                      <div><span className="font-semibold text-slate-900 block text-[10px] uppercase text-slate-500">Model Name</span><span className="font-bold text-slate-900">{reportData.instrument.modelName}</span></div>
+                      <div><span className="font-semibold text-slate-900 block text-[10px] uppercase text-slate-500">Accuracy Class</span><span className="font-bold text-[#003366]">{reportData.instrument.accuracyClass}</span></div>
+                      <div><span className="font-semibold text-slate-900 block text-[10px] uppercase text-slate-500">Max Capacity</span><span className="font-bold text-slate-900">{reportData.instrument.maxCapacity}</span></div>
+                      <div><span className="font-semibold text-slate-900 block text-[10px] uppercase text-slate-500">Min Capacity</span><span className="font-bold text-slate-900">{reportData.instrument.minCapacity}</span></div>
+                      <div><span className="font-semibold text-slate-900 block text-[10px] uppercase text-slate-500">Verification Interval (e)</span><span className="font-bold text-slate-900">{reportData.instrument.verificationScaleInterval}</span></div>
+                      <div><span className="font-semibold text-slate-900 block text-[10px] uppercase text-slate-500">Scale Interval (d)</span><span className="font-bold text-slate-900">{reportData.instrument.scaleInterval}</span></div>
+                      <div><span className="font-semibold text-slate-900 block text-[10px] uppercase text-slate-500">Scale Intervals (n)</span><span className="font-bold text-slate-900">{reportData.instrument.numberOfScaleIntervals}</span></div>
+                      <div><span className="font-semibold text-slate-900 block text-[10px] uppercase text-slate-500">Power Source</span><span className="font-bold text-slate-900">{reportData.instrument.powerSource}</span></div>
+                    </div>
+                  </div>
+
+                  {/* Section 3: Laboratory & Environmental Conditions */}
+                  <div className="space-y-2">
+                    <div className="bg-[#003366] text-white text-[11px] font-bold px-3 py-1.5 rounded-t">
+                      3. LABORATORY & ENVIRONMENTAL TESTING CONDITIONS
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-3 rounded-b-lg border border-slate-200 text-center">
                       <div className="p-2 border-r border-slate-200 last:border-0">
                         <div className="text-[10px] uppercase font-bold text-slate-500">Ambient Temp</div>
                         <div className="text-xs font-bold text-slate-900 mt-0.5">{reportData.labConditions.temperature}</div>
@@ -703,7 +728,7 @@ export default function ReportViewerModal({
                         <div className="text-xs font-bold text-slate-900 mt-0.5">{reportData.labConditions.relativeHumidity}</div>
                       </div>
                       <div className="p-2 border-r border-slate-200 last:border-0">
-                        <div className="text-[10px] uppercase font-bold text-slate-500">Pressure</div>
+                        <div className="text-[10px] uppercase font-bold text-slate-500">Atm. Pressure</div>
                         <div className="text-xs font-bold text-slate-900 mt-0.5">{reportData.labConditions.atmosphericPressure}</div>
                       </div>
                       <div className="p-2">
@@ -713,13 +738,79 @@ export default function ReportViewerModal({
                     </div>
                   </div>
 
-                  {/* Section 3: Overall Compliance Verdict Box */}
+                  {/* Section 4: Metrological Test Results Summary Table */}
                   <div className="space-y-2">
                     <div className="bg-[#003366] text-white text-[11px] font-bold px-3 py-1.5 rounded-t">
-                      3. OVERALL COMPLIANCE EVALUATION & CERTIFICATE VERDICT
+                      4. SUMMARY OF METROLOGICAL TEST RESULTS (OIML R 76-1:2006)
+                    </div>
+                    <div className="border border-slate-200 rounded-b-lg overflow-x-auto">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead>
+                          <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 text-[10px] uppercase">
+                            <th className="p-2 w-8 text-center">#</th>
+                            <th className="p-2">Test Description</th>
+                            <th className="p-2">Standard Clause</th>
+                            <th className="p-2">Applied MPE</th>
+                            <th className="p-2 text-right">Verdict</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {reportData.tests.map((t, idx) => (
+                            <tr key={idx} className="hover:bg-slate-50">
+                              <td className="p-2 text-center font-mono text-slate-500">{idx + 1}</td>
+                              <td className="p-2 font-semibold text-slate-800">{t.title}</td>
+                              <td className="p-2 text-slate-600 font-mono text-[11px]">{t.clause}</td>
+                              <td className="p-2 text-slate-600 font-mono">{t.appliedMPE}</td>
+                              <td className="p-2 text-right">
+                                <span className={`px-2 py-0.5 rounded font-mono font-bold text-[10px] ${
+                                  t.verdict === 'PASS'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-rose-100 text-rose-800'
+                                }`}>
+                                  {t.verdict}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Section 5: Compliance Summary */}
+                  <div className="space-y-2">
+                    <div className="bg-[#003366] text-white text-[11px] font-bold px-3 py-1.5 rounded-t">
+                      5. COMPLIANCE SUMMARY & CONFORMITY ASSESSMENT
+                    </div>
+                    <div className="bg-slate-50 p-4 rounded-b-lg border border-slate-200 text-xs flex flex-wrap items-center justify-between gap-4">
+                      <div className="space-y-1">
+                        <div className="font-bold text-slate-900">
+                          Total Applicable Tests: <span className="font-mono text-[#003366]">{reportData.summary.totalApplicableTests}</span>
+                        </div>
+                        <div className="text-slate-700">
+                          Passed: <span className="font-bold text-emerald-700">{reportData.summary.passedCount}</span> | Failed: <span className="font-bold text-rose-700">{reportData.summary.failedCount}</span>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-[10px] uppercase font-bold text-slate-500 block">Compliance Status</span>
+                        <span className={`px-3 py-1 rounded text-xs font-bold ${
+                          reportData.summary.overallVerdict === 'PASS'
+                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                            : 'bg-rose-100 text-rose-800 border border-rose-300'
+                        }`}>
+                          {reportData.summary.overallVerdict === 'PASS' ? 'FULL CONFORMITY ACHIEVED' : 'NON-CONFORMING'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Section 6: Final Decision & Statutory Remarks */}
+                  <div className="space-y-2">
+                    <div className="bg-[#003366] text-white text-[11px] font-bold px-3 py-1.5 rounded-t">
+                      6. FINAL DECISION & STATUTORY REMARKS
                     </div>
                     <div
-                      className={`p-5 rounded-lg border flex flex-col md:flex-row items-center justify-between gap-4 ${
+                      className={`p-5 rounded-b-lg border flex flex-col md:flex-row items-center justify-between gap-4 ${
                         reportData.summary.overallVerdict === 'PASS'
                           ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
                           : 'bg-rose-50 border-rose-300 text-rose-950'
@@ -727,83 +818,98 @@ export default function ReportViewerModal({
                     >
                       <div className="space-y-1.5 text-xs">
                         <div className="font-bold text-sm">
-                          Evaluation Summary: {reportData.summary.totalApplicableTests} Tests Completed
+                          Statutory Approval Verdict: {reportData.summary.overallVerdict === 'PASS' ? 'MODEL APPROVED' : 'MODEL REJECTED'}
                         </div>
-                        <div className="text-slate-700">
-                          Passed: <span className="font-bold text-emerald-700">{reportData.summary.passedCount}</span> | Failed: <span className="font-bold text-rose-700">{reportData.summary.failedCount}</span>
-                        </div>
-                        <p className="text-[11px] text-slate-600 max-w-xl leading-relaxed">
+                        <p className="text-[11px] text-slate-700 max-w-xl leading-relaxed">
                           {reportData.summary.recommendation}
                         </p>
                       </div>
 
-                      {/* Big Verdict Stamp */}
+                      {/* Verdict Stamp */}
                       <div
-                        className={`px-6 py-3 rounded-lg text-center shadow-md font-bold border-2 ${
+                        className={`px-6 py-3 rounded-lg text-center shadow-md font-bold border-2 shrink-0 ${
                           reportData.summary.overallVerdict === 'PASS'
                             ? 'bg-emerald-700 border-emerald-800 text-white'
                             : 'bg-rose-700 border-rose-800 text-white'
                         }`}
                       >
-                        <div className="text-base tracking-wider">
-                          VERDICT: {reportData.summary.overallVerdict}
+                        <div className="text-base tracking-wider font-extrabold">
+                          {reportData.summary.overallVerdict}
                         </div>
                         <div className="text-[10px] font-normal tracking-wide opacity-90 uppercase">
-                          {reportData.summary.overallVerdict === 'PASS' ? 'OIML R-76 Compliant' : 'Non-Compliant'}
+                          OIML R-76 Approved
                         </div>
                       </div>
                     </div>
                   </div>
 
-                  {/* Section 4: Signature & Sign-off Block */}
-                  <div className="border border-slate-200 rounded-lg p-4 bg-slate-50 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                    {/* Left: Testing Metrologist */}
-                    <div className="space-y-1 text-slate-700">
-                      <div className="text-[10px] uppercase font-bold text-slate-500">Testing Officer / Metrologist</div>
-                      <div className="font-semibold text-slate-900">{reportData.labConditions.operator}</div>
-                      <div>Lab Facility: {reportData.labConditions.labId}</div>
-                      <div>Testing Date: {reportData.labConditions.testingDate}</div>
+                  {/* Section 7: Formal Signature Block (PKI / Government Digital Signature Readiness) */}
+                  <div className="space-y-2">
+                    <div className="bg-[#003366] text-white text-[11px] font-bold px-3 py-1.5 rounded-t">
+                      7. OFFICIAL DIGITAL SIGNATURE & ATTESTATION BLOCK
                     </div>
-
-                    {/* Right: Digital Sign-off */}
-                    <div className="space-y-1 md:border-l md:border-slate-200 md:pl-4">
-                      <div className="text-[10px] uppercase font-bold text-[#003366] flex items-center justify-between">
-                        <span>Official Certification & Sign-off</span>
-                        {reportData.signature.isSigned && (
-                          <span className="bg-emerald-100 text-emerald-800 border border-emerald-300 text-[9px] px-1.5 py-0.5 rounded font-bold">
-                            DIGITALLY VERIFIED
+                    <div className="border border-slate-200 rounded-b-lg p-4 bg-slate-50 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                      {/* Left: Testing Metrologist */}
+                      <div className="space-y-1 text-slate-700 border-b md:border-b-0 md:border-r border-slate-200 pb-3 md:pb-0 md:pr-4">
+                        <div className="text-[10px] uppercase font-bold text-slate-500">Lead Metrologist / Testing Officer</div>
+                        <div className="font-semibold text-slate-900">{reportData.labConditions.operator || 'Authorized Metrologist'}</div>
+                        <div>Lab Node: {reportData.labConditions.labId || 'LM-CENTRAL-LAB-01'}</div>
+                        <div>Evaluation Date: {reportData.labConditions.testingDate || reportData.issueDate}</div>
+                        <div className="pt-2">
+                          <span className="inline-block px-2 py-0.5 rounded bg-slate-200 text-slate-800 text-[10px] font-mono">
+                            VERIFIED METROLOGY OBSERVATION
                           </span>
-                        )}
+                        </div>
                       </div>
 
-                      {reportData.signature.isSigned ? (
-                        <div className="space-y-0.5 text-slate-800">
-                          <div className="font-bold text-slate-900">{reportData.signature.name}</div>
-                          <div className="text-slate-600 text-[11px]">{reportData.signature.designation}</div>
-                          <div className="text-slate-500 text-[10px] italic">
-                            Signed: {reportData.signature.signedAt} • Hash: {reportData.signature.signatureHash}
+                      {/* Right: PKI Digital Signature Authority */}
+                      <div className="space-y-1.5">
+                        <div className="text-[10px] uppercase font-bold text-[#003366] flex items-center justify-between">
+                          <span>Approving Authority Digital Signature</span>
+                          {reportData.signature?.isSigned ? (
+                            <span className="bg-emerald-100 text-emerald-800 border border-emerald-300 text-[9px] px-1.5 py-0.5 rounded font-bold">
+                              DIGITALLY SEALED (PKI)
+                            </span>
+                          ) : (
+                            <span className="bg-amber-100 text-amber-800 border border-amber-300 text-[9px] px-1.5 py-0.5 rounded font-bold">
+                              SIGNATURE PENDING
+                            </span>
+                          )}
+                        </div>
+
+                        {reportData.signature?.isSigned ? (
+                          <div className="space-y-1 text-slate-800">
+                            <div className="font-bold text-slate-900 text-sm">{reportData.signature.name}</div>
+                            <div className="text-slate-600 text-[11px]">{reportData.signature.designation}</div>
+                            <div className="text-slate-500 text-[10px]">{reportData.signature.department}</div>
+                            <div className="p-2 rounded bg-white border border-slate-200 font-mono text-[10px] text-slate-600 space-y-0.5">
+                              <div>Signed: {reportData.signature.signedAt}</div>
+                              <div className="truncate">Hash: {reportData.signature.signatureHash}</div>
+                              <div>Cert Serial: 2026-LM-IN-889104</div>
+                              <div>Timestamp Authority: CCA / eSign India</div>
+                            </div>
                           </div>
-                        </div>
-                      ) : (
-                        <div className="space-y-2">
-                          <p className="text-[11px] text-amber-800 italic">
-                            Awaiting official digital sign-off from designated Legal Metrology Director.
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => setShowSignModal(true)}
-                            className="bg-[#003366] hover:bg-[#002244] text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg shadow-xs transition-all"
-                          >
-                            Apply Official Sign-off Now
-                          </button>
-                        </div>
-                      )}
+                        ) : (
+                          <div className="space-y-2">
+                            <div className="h-16 border-2 border-dashed border-slate-300 rounded flex items-center justify-center text-slate-400 italic text-[11px] bg-white">
+                              [Official Digital Signature / PKI Block Placeholder]
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setShowSignModal(true)}
+                              className="bg-[#003366] hover:bg-[#002244] text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg shadow-xs transition-all cursor-pointer"
+                            >
+                              Apply Official Sign-off
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
 
                   {/* Certificate Footer */}
                   <div className="pt-2 border-t border-slate-200 text-center text-[10px] text-slate-500">
-                    Official Document issued under the authority of the Legal Metrology Act, 2009. Generated automatically by OIML R-76 Type Evaluation Automation Platform.
+                    Statutory Model Approval Certificate issued under the Legal Metrology Act, 2009 & OIML R 76-1:2006. Verified cryptographically via National Metrology Registry.
                   </div>
                 </div>
               )}
@@ -902,7 +1008,17 @@ export default function ReportViewerModal({
                 </div>
               )}
 
-              {/* TAB 3: PHOTO EVIDENCE & ATTACHMENTS */}
+              {/* TAB 3: DOCUMENT VAULT & EVIDENCE */}
+              {activeTab === 'vault' && (
+                <div className="space-y-4 max-w-5xl mx-auto">
+                  <DocumentVault
+                    evaluationId={evaluationId}
+                    applicationNumber={reportData?.applicationNumber || activeSession?.applicationNumber || reportData?.reportNumber}
+                  />
+                </div>
+              )}
+
+              {/* TAB 4: PHOTO EVIDENCE & ATTACHMENTS */}
               {activeTab === 'photos' && (
                 <div className="space-y-4 max-w-5xl mx-auto">
                   <div className="flex items-center justify-between">

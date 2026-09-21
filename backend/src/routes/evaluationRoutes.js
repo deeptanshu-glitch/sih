@@ -15,6 +15,9 @@ import {
   rejectApplication,
   requestCorrection,
   submitCorrectionResponse,
+  getVaultDocuments,
+  addVaultDocument,
+  updateVaultDocumentStatus,
 } from '../controllers/evaluationController.js';
 import {
   generateReport,
@@ -86,7 +89,15 @@ router.route('/:id/report/data')
 router.route('/:id/sign-report')
   .post(authorize('admin', 'approving_authority', 'reviewer'), signReport);
 
-// 3. File Attachment Endpoints
+// 3. Document Vault Endpoints
+router.route('/:id/documents')
+  .get(getVaultDocuments)
+  .post(upload.single('file'), addVaultDocument);
+
+router.route('/:id/documents/:docId/status')
+  .patch(authorize('admin', 'approving_authority', 'reviewer', 'inspector', 'engineer'), updateVaultDocumentStatus);
+
+// 4. File Attachment Endpoints
 router.route('/:evaluationId/attachments')
   .post(upload.single('file'), (req, res, next) => {
     if (req.file) {
@@ -96,7 +107,7 @@ router.route('/:evaluationId/attachments')
   })
   .get(getAttachmentsByEvaluation);
 
-// 4. Evaluation Core CRUD Endpoints
+// 5. Evaluation Core CRUD Endpoints
 router.route('/')
   .post(createEvaluation)
   .get(getEvaluations);

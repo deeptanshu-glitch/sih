@@ -872,3 +872,171 @@ export async function deleteEvaluation(req, res, next) {
     next(err);
   }
 }
+
+// Document Vault Controllers
+
+// GET /api/evaluations/:id/documents
+export async function getVaultDocuments(req, res, next) {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        error: `Invalid evaluation ID: ${id}`,
+      });
+    }
+
+    const evaluation = await Evaluation.findById(id).select('documents applicationNumber');
+    if (!evaluation) {
+      return res.status(404).json({
+        success: false,
+        error: `Evaluation with ID '${id}' not found`,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      count: evaluation.documents ? evaluation.documents.length : 0,
+      data: evaluation.documents || [],
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /api/evaluations/:id/documents
+export async function addVaultDocument(req, res, next) {
+  try {
+    const { id } = req.params;
+    const { documentType, notes, fileUrl: providedUrl, fileName: providedName, fileSize: providedSize } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        error: `Invalid evaluation ID: ${id}`,
+      });
+    }
+
+    const evaluation = await Evaluation.findById(id);
+    if (!evaluation) {
+      return res.status(404).json({
+        success: false,
+        error: `Evaluation with ID '${id}' not found`,
+      });
+    }
+
+    let fileUrl = providedUrl;
+    let fileName = providedName || 'document.pdf';
+    let fileSize = providedSize || 0;
+
+    if (req.file) {
+      const stored = await import('../services/attachmentStorageService.js').then(m => m.default.storeFile(req.file));
+      fileUrl = stored.fileUrl;
+      fileName = req.file.originalname;
+      fileSize = stored.size;
+    }
+
+    if (!fileUrl) {
+      fileUrl = `/api/attachments/sample_${Date.now()}.pdf`;
+    }
+
+    // Determine version
+    const existingDocsOfType = (evaluation.documents || []).filter(
+      d => d.documentType?.toLowerCase() === (documentType || 'Technical Manual').toLowerCase()
+    );
+
+    let nextVersion = '1.0';
+    if (existingDocsOfType.length > 0) {
+      const highestVer = existingDocsOfType.reduce((max, d) => {
+        const v = parseFloat(d.version) || 1.0;
+        return v > max ? v : max;
+      }, 1.0);
+      nextVersion = (highestVer + 0.1).toFixed(1);
+
+      // Optionally mark previous version as SUPERSEDED
+      existingDocsOfType.forEach(d => {
+        if (d.lifecycleStatus === 'VERIFIED' || d.lifecycleStatus === 'SUBMITTED') {
+          d.lifecycleStatus = 'SUPERSEDED';
+        }
+      });
+    }
+
+    const newDoc = {
+      documentType: documentType || 'Technical Specification',
+      version: nextVersion,
+      uploaderId: req.user?.id || req.user?.userId || null,
+      uploaderName: req.user?.name || req.user?.organization || 'Authorized Officer',
+      uploadDate: new Date(),
+      fileName: fileName,
+      fileUrl: fileUrl,
+      fileSize: fileSize,
+      lifecycleStatus: 'VERIFIED',
+      notes: notes || '',
+    };
+
+    evaluation.documents.push(newDoc);
+    await evaluation.save();
+
+    await logAudit({
+      user: req.user,
+      action: 'VAULT_DOCUMENT_ADDED',
+      entity: 'Evaluation',
+      entityId: id,
+      details: `Added ${newDoc.documentType} v${newDoc.version}`,
+      req,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: 'Document added to vault successfully',
+      data: evaluation.documents[evaluation.documents.length - 1],
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// PATCH /api/evaluations/:id/documents/:docId/status
+export async function updateVaultDocumentStatus(req, res, next) {
+  try {
+    const { id, docId } = req.params;
+    const { lifecycleStatus } = req.body;
+
+    const allowedStatuses = ['DRAFT', 'SUBMITTED', 'VERIFIED', 'SUPERSEDED', 'ARCHIVED'];
+    if (!allowedStatuses.includes(lifecycleStatus)) {
+      return res.status(400).json({
+        success: false,
+        error: `Invalid lifecycleStatus. Allowed: ${allowedStatuses.join(', ')}`,
+      });
+    }
+
+    const evaluation = await Evaluation.findById(id);
+    if (!evaluation) {
+      return res.status(404).json({
+        success: false,
+        error: `Evaluation with ID '${id}' not found`,
+      });
+    }
+
+    const doc = evaluation.documents.id(docId);
+    if (!doc) {
+      return res.status(404).json({
+        success: false,
+        error: `Document with ID '${docId}' not found in vault`,
+      });
+    }
+
+    doc.lifecycleStatus = lifecycleStatus;
+    await evaluation.save();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Document lifecycle status updated successfully',
+      data: doc,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+

@@ -1,7 +1,7 @@
 import React from 'react';
-import { Home, PhoneCall, Info, HelpCircle, Map } from 'lucide-react';
+import { Home, PhoneCall, Info, HelpCircle, Map, ShieldCheck } from 'lucide-react';
 
-export default function GovUtilityBar({ onNavigateHome }) {
+export default function GovUtilityBar({ onNavigateHome, onNavigateVerify }) {
   return (
     <div className="bg-[#1A1A1A] text-white px-4 sm:px-8 py-1.5 text-xs select-none border-b border-black">
       <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
@@ -18,6 +18,15 @@ export default function GovUtilityBar({ onNavigateHome }) {
 
         {/* Right Side: Inline links with small white icons */}
         <div className="flex items-center gap-3.5 text-[11px] text-gray-200">
+          <button
+            onClick={onNavigateVerify || (() => { window.location.href = '/?verify=1'; })}
+            className="flex items-center gap-1.5 text-amber-300 hover:text-amber-200 font-bold transition-colors cursor-pointer bg-amber-950/40 px-2 py-0.5 rounded border border-amber-500/30"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+            <span>Public Verification (QR)</span>
+          </button>
+          <span className="text-gray-600">|</span>
+
           <button
             onClick={onNavigateHome}
             className="flex items-center gap-1.5 text-white hover:text-amber-300 transition-colors cursor-pointer"

@@ -678,3 +678,76 @@ export async function fetchAiRecommendedTests(instrument, evaluationType = 'patt
   return data;
 }
 
+// --------------------------------------------------------------------------
+// 9. Digital Government & Public Verification APIs
+// --------------------------------------------------------------------------
+export async function verifyPublicCertificate(reportId) {
+  const cleanId = encodeURIComponent(reportId.trim());
+  const res = await fetch(`${API_BASE}/public/verify/${cleanId}`);
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Public verification record not found or invalid ID.');
+  }
+  return data.data;
+}
+
+export async function fetchVaultDocuments(evaluationId) {
+  const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/documents`, {
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to fetch vault documents');
+  }
+  return data.data || [];
+}
+
+export async function uploadVaultDocument(evaluationId, { documentType, notes, file, fileName, fileUrl, fileSize }) {
+  let res;
+  if (file instanceof File || file instanceof Blob) {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('documentType', documentType || 'Technical Specification');
+    if (notes) formData.append('notes', notes);
+
+    const token = localStorage.getItem('nawi_jwt_token');
+    res = await fetch(`${API_BASE}/evaluations/${evaluationId}/documents`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+  } else {
+    res = await fetch(`${API_BASE}/evaluations/${evaluationId}/documents`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({
+        documentType: documentType || 'Technical Specification',
+        notes: notes || '',
+        fileName: fileName || 'specification.pdf',
+        fileUrl: fileUrl || `/uploads/docs/${Date.now()}.pdf`,
+        fileSize: fileSize || 102400,
+      }),
+    });
+  }
+
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to upload document to vault');
+  }
+  return data.data;
+}
+
+export async function updateVaultDocumentStatus(evaluationId, docId, lifecycleStatus) {
+  const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/documents/${docId}/status`, {
+    method: 'PATCH',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ lifecycleStatus }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to update document lifecycle status');
+  }
+  return data.data;
+}
+
+
