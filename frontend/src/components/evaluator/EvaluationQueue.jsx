@@ -18,6 +18,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import StatusBadge from '../common/StatusBadge';
+import { useTranslation } from 'react-i18next';
 
 export default function EvaluationQueue({
   applications = [],
@@ -32,6 +33,7 @@ export default function EvaluationQueue({
   currentUserId,
   filterType = 'ALL',
 }) {
+  const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState(filterType);
 
@@ -76,7 +78,7 @@ export default function EvaluationQueue({
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-3 text-xs text-slate-700 select-none">
           {/* Top Left: Show [ 10 ˅ ] entries */}
           <div className="flex items-center gap-2">
-            <span className="font-medium text-slate-600">Show</span>
+            <span className="font-medium text-slate-600">{t('show')}</span>
             <select
               value={10}
               onChange={() => {}}
@@ -86,19 +88,19 @@ export default function EvaluationQueue({
               <option value={25}>25</option>
               <option value={50}>50</option>
             </select>
-            <span className="font-medium text-slate-600">entries</span>
+            <span className="font-medium text-slate-600">{t('entries')}</span>
             <span className="text-[11px] text-slate-500 ml-2 hidden md:inline">
-              (Total {filtered.length} assigned models)
+              ({t('Total')} {filtered.length} {t('assigned models')})
             </span>
           </div>
 
           {/* Top Right: Search: [ input box ] */}
           <div className="flex items-center gap-2">
-            <span className="font-semibold text-slate-700">Search:</span>
+            <span className="font-semibold text-slate-700">{t('search')}:</span>
             <div className="relative">
               <input
                 type="text"
-                placeholder="Search worklist by Model, Mfr, App ID..."
+                placeholder={t('search_placeholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="bg-white border border-slate-300 rounded px-3 py-1.5 text-xs text-slate-800 shadow-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366] w-48 sm:w-64"
@@ -118,18 +120,18 @@ export default function EvaluationQueue({
         {/* Secondary Filter Bar */}
         <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100 text-xs">
           <div className="flex items-center gap-2">
-            <span className="font-semibold text-slate-600">Filter Queue:</span>
+            <span className="font-semibold text-slate-600">{t('filter_queue')}:</span>
             <select
               value={selectedFilter}
               onChange={(e) => setSelectedFilter(e.target.value)}
               className="px-2.5 py-1.5 rounded border border-slate-300 focus:outline-none focus:border-[#003366] text-xs bg-slate-50 font-medium"
             >
-              <option value="ALL">All Applications ({applications.length})</option>
-              <option value="UNASSIGNED">Available Pool (Unassigned)</option>
-              <option value="PENDING">Pending Start</option>
-              <option value="IN_PROGRESS">In Progress / Active</option>
-              <option value="COMPLETED">Completed / Submitted</option>
-              <option value="CORRECTIONS">Correction Required</option>
+              <option value="ALL">{t('all_applications')} ({applications.length})</option>
+              <option value="UNASSIGNED">{t('available_pool')}</option>
+              <option value="PENDING">{t('pending_start')}</option>
+              <option value="IN_PROGRESS">{t('in_progress')}</option>
+              <option value="COMPLETED">{t('completed_submitted')}</option>
+              <option value="CORRECTIONS">{t('correction_required')}</option>
             </select>
           </div>
         </div>
@@ -237,7 +239,7 @@ export default function EvaluationQueue({
                         className="flex items-center gap-1 px-2.5 py-1 rounded border border-[#D9E0EA] bg-[#F5F7FA] hover:bg-white text-[#172033] text-xs font-semibold cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5 text-[#0B3A82]" />
-                        <span>Specs</span>
+                        <span>{t('view_details')}</span>
                       </button>
                     )}
 
@@ -246,7 +248,7 @@ export default function EvaluationQueue({
                       className="flex items-center gap-1 px-2.5 py-1 rounded border border-[#D9E0EA] bg-[#F5F7FA] hover:bg-white text-[#172033] text-xs font-semibold cursor-pointer"
                     >
                       <FileText className="w-3.5 h-3.5 text-[#667085]" />
-                      <span>Report</span>
+                      <span>{t('view_report')}</span>
                     </button>
                   </div>
 
@@ -262,7 +264,7 @@ export default function EvaluationQueue({
                         ) : (
                           <Sparkles className="w-3.5 h-3.5" />
                         )}
-                        <span>{isClaiming ? 'Claiming...' : 'Claim & Evaluate'}</span>
+                        <span>{isClaiming ? t('claiming') : t('claim_evaluation')}</span>
                       </button>
                     ) : (
                       <>
@@ -272,7 +274,7 @@ export default function EvaluationQueue({
                             className="flex items-center gap-1 px-2.5 py-1 rounded border border-[#FADBD8] bg-[#FDEDEC] hover:bg-[#FADBD8] text-[#B3261E] text-xs font-bold transition-all cursor-pointer"
                           >
                             <AlertTriangle className="w-3 h-3" />
-                            <span>Req. Correction</span>
+                            <span>{t('correction_notices')}</span>
                           </button>
                         )}
 
@@ -287,7 +289,7 @@ export default function EvaluationQueue({
                           }`}
                         >
                           <PlayCircle className="w-3.5 h-3.5" />
-                          <span>{isTestingActive ? 'Resume Tests' : isCompleted ? 'Inspect Tests' : 'Start OIML Tests'}</span>
+                          <span>{isTestingActive ? t('in_progress') : isCompleted ? t('completed_submitted') : t('launch_test_bench')}</span>
                         </button>
                       </>
                     )}

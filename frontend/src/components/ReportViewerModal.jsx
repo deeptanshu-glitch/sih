@@ -373,6 +373,66 @@ export default function ReportViewerModal({
     }
   };
 
+  const handleDownloadDocx = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+
+    const appId = (evaluationId || activeSession?.applicationNumber || activeSession?.id || 'Final').toString().replace(/[\/\\:]/g, '_');
+    const fileName = reportData?.reportNumber 
+      ? `OIML_Report_${reportData.reportNumber.replace(/[\/\\:]/g, '_')}.doc`
+      : `OIML_Report_${appId}.doc`;
+
+    const element = document.getElementById('report-certificate-printable');
+    let contentHtml = '';
+
+    if (element) {
+      contentHtml = element.innerHTML;
+    } else if (reportData) {
+      contentHtml = `
+        <h1>${reportData.authority?.reportTitle || 'OIML R-76 TYPE EVALUATION TEST REPORT'}</h1>
+        <p><strong>Report Number:</strong> ${reportData.reportNumber}</p>
+        <p><strong>Date:</strong> ${reportData.issueDate}</p>
+        <h2>Instrument Details</h2>
+        <p><strong>Model:</strong> ${reportData.instrument?.modelName} | <strong>Class:</strong> ${reportData.instrument?.accuracyClass}</p>
+        <p><strong>Max:</strong> ${reportData.instrument?.maxCapacity} | <strong>Min:</strong> ${reportData.instrument?.minCapacity}</p>
+        <h2>Overall Verdict: ${reportData.summary?.overallVerdict}</h2>
+        <p>${reportData.summary?.recommendation}</p>
+      `;
+    }
+
+    const htmlDoc = `
+      <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+      <head>
+        <meta charset='utf-8'>
+        <title>${reportData?.reportNumber || 'OIML Evaluation Report'}</title>
+        <style>
+          body { font-family: 'Calibri', 'Arial', sans-serif; font-size: 11pt; color: #1e293b; line-height: 1.4; padding: 20px; }
+          table { width: 100%; border-collapse: collapse; margin-top: 12px; margin-bottom: 12px; }
+          th, td { border: 1px solid #cbd5e1; padding: 6px 10px; text-align: left; font-size: 10pt; }
+          th { background-color: #f1f5f9; font-weight: bold; }
+          h1, h2, h3, h4 { color: #003366; }
+          .font-mono { font-family: 'Consolas', monospace; }
+        </style>
+      </head>
+      <body>
+        ${contentHtml}
+      </body>
+      </html>
+    `;
+
+    const blob = new Blob(['\ufeff' + htmlDoc], {
+      type: 'application/msword;charset=utf-8',
+    });
+
+    const downloadUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = downloadUrl;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(downloadUrl);
+  };
+
   const pdfDownloadUrl = evaluationId ? getPdfReportUrl(evaluationId, true) : '#';
   const docxDownloadUrl = evaluationId ? getDocxReportUrl(evaluationId) : '#';
 
@@ -431,6 +491,7 @@ export default function ReportViewerModal({
             {/* Download Editable Word (.docx) Button */}
             <a
               href={docxDownloadUrl}
+              onClick={handleDownloadDocx}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300 text-xs font-semibold shadow-xs transition-all"

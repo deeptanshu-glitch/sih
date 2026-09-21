@@ -13,10 +13,12 @@
     "autoprefixer": "^10.6.1",
     "clsx": "^2.1.1",
     "html2pdf.js": "^0.14.0",
+    "i18next": "^26.4.2",
     "lucide-react": "^1.46.0",
     "postcss": "^8.5.28",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
+    "react-i18next": "^17.0.15",
     "tailwindcss": "^4.3.3"
   },
   "devDependencies": {

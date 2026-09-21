@@ -26,6 +26,7 @@ import {
   Languages
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function HorizontalNavbar({
   activeTab,
@@ -35,9 +36,9 @@ export default function HorizontalNavbar({
   setIsMobileNavOpen
 }) {
   const { currentRole, currentUser, logout } = useAuth();
+  const { language, setLanguage, t } = useLanguage();
   const [openDropdown, setOpenDropdown] = useState(null);
   const [isRoleProfileOpen, setIsRoleProfileOpen] = useState(false);
-  const [selectedLanguage, setSelectedLanguage] = useState('en');
 
   const dropdownRef = useRef(null);
   const profileRef = useRef(null);
@@ -61,62 +62,62 @@ export default function HorizontalNavbar({
     switch (role) {
       case 'admin':
         return [
-          { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-          { id: 'users', label: 'User Directory', icon: Users },
-          { id: 'instruments', label: 'Instrument Registry', icon: Scale },
-          { id: 'applications', label: 'Applications', icon: FileSpreadsheet },
+          { id: 'dashboard', label: t('Dashboard'), icon: LayoutDashboard },
+          { id: 'users', label: t('User Directory'), icon: Users },
+          { id: 'instruments', label: t('Instrument Registry'), icon: Scale },
+          { id: 'applications', label: t('Applications'), icon: FileSpreadsheet },
           {
             id: 'evaluations',
-            label: 'Evaluation & Tests',
+            label: t('Evaluation & Tests'),
             icon: FlaskConical,
             dropdown: [
-              { id: 'evaluations', label: 'Active Evaluation Sessions' },
-              { id: 'rules', label: 'OIML R76 Rule Engine' },
+              { id: 'evaluations', label: t('Active Evaluation Sessions') },
+              { id: 'rules', label: t('OIML R76 Rule Engine') },
             ]
           },
-          { id: 'audit', label: 'Audit Trail', icon: History },
-          { id: 'reports', label: 'Reports & Certificates', icon: FileCheck2 },
+          { id: 'audit', label: t('Audit Trail'), icon: History },
+          { id: 'reports', label: t('Reports & Certificates'), icon: FileCheck2 },
         ];
 
       case 'manufacturer':
         return [
-          { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-          { id: 'my_instruments', label: 'My Instruments', icon: Scale },
-          { id: 'applications', label: 'Model Applications', icon: FileSpreadsheet },
-          { id: 'track', label: 'Track Status', icon: Clock },
-          { id: 'corrections', label: 'Correction Notices', icon: AlertTriangle },
-          { id: 'certificates', label: 'Approved Certificates', icon: Award },
+          { id: 'dashboard', label: t('Dashboard'), icon: LayoutDashboard },
+          { id: 'my_instruments', label: t('My Instruments'), icon: Scale },
+          { id: 'applications', label: t('Model Applications'), icon: FileSpreadsheet },
+          { id: 'track', label: t('Track Status'), icon: Clock },
+          { id: 'corrections', label: t('Correction Notices'), icon: AlertTriangle },
+          { id: 'certificates', label: t('Approved Certificates'), icon: Award },
         ];
 
       case 'inspector':
         return [
-          { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-          { id: 'assigned', label: 'Assigned Evaluations', icon: Layers },
+          { id: 'dashboard', label: t('Dashboard'), icon: LayoutDashboard },
+          { id: 'assigned', label: t('Assigned Evaluations'), icon: Layers },
           {
             id: 'testing',
-            label: 'Test Suite',
+            label: t('Test Suite'),
             icon: FlaskConical,
             dropdown: [
-              { id: 'testing', label: 'OIML Verification Bench', testId: 'accuracy' },
-              { id: 'compliance', label: 'Compliance & Summary' }
+              { id: 'testing', label: t('OIML Verification Bench'), testId: 'accuracy' },
+              { id: 'compliance', label: t('Compliance & Summary') }
             ]
           },
-          { id: 'compliance', label: 'Compliance Summary', icon: CheckCircle },
-          { id: 'completed', label: 'Completed Tests', icon: FileCheck2 },
+          { id: 'compliance', label: t('Compliance Summary'), icon: CheckCircle },
+          { id: 'completed', label: t('Completed Tests'), icon: FileCheck2 },
         ];
 
       case 'approving_authority':
         return [
-          { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-          { id: 'pending_review', label: 'Review Queue', icon: Clock },
-          { id: 'approved', label: 'Approved Models', icon: Award },
-          { id: 'rejected', label: 'Rejected Applications', icon: XCircle },
-          { id: 'certificates', label: 'Official Certificates', icon: FileText },
+          { id: 'dashboard', label: t('Dashboard'), icon: LayoutDashboard },
+          { id: 'pending_review', label: t('Review Queue'), icon: Clock },
+          { id: 'approved', label: t('Approved Models'), icon: Award },
+          { id: 'rejected', label: t('Rejected Applications'), icon: XCircle },
+          { id: 'certificates', label: t('Official Certificates'), icon: FileText },
         ];
 
       default:
         return [
-          { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }
+          { id: 'dashboard', label: t('Dashboard'), icon: LayoutDashboard }
         ];
     }
   };
@@ -212,12 +213,9 @@ export default function HorizontalNavbar({
             <div className="flex items-center gap-1.5">
               <Languages className="w-3.5 h-3.5 text-blue-200 hidden sm:inline" />
               <select
-                value={selectedLanguage}
+                value={language}
                 onChange={(e) => {
-                  setSelectedLanguage(e.target.value);
-                  if (e.target.value === 'hi') {
-                    alert('हिंदी भाषा विकल्प सक्रिय किया गया (Hindi Language Enabled)');
-                  }
+                  setLanguage(e.target.value);
                 }}
                 className="bg-white text-slate-900 text-xs font-bold px-2.5 py-1 rounded border border-slate-300 shadow-xs focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
                 title="Select Portal Display Language"
@@ -236,7 +234,7 @@ export default function HorizontalNavbar({
               >
                 <div className="w-2 h-2 rounded-full bg-emerald-600"></div>
                 <span className="hidden lg:inline capitalize">{currentRole.replace('_', ' ')}</span>
-                <span className="lg:hidden">Profile</span>
+                <span className="lg:hidden">{t('Profile')}</span>
                 <ArrowRight className="w-3.5 h-3.5 text-[#003366]" />
               </button>
 
@@ -272,7 +270,7 @@ export default function HorizontalNavbar({
                       className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded bg-rose-50 text-rose-700 hover:bg-rose-100 font-bold text-xs transition-colors cursor-pointer border border-rose-200"
                     >
                       <LogOut className="w-3.5 h-3.5" />
-                      <span>Sign Out</span>
+                      <span>{t('Sign Out')}</span>
                     </button>
                   </div>
                 </div>
