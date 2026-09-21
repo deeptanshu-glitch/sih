@@ -4,77 +4,38 @@
 
 const API_BASE = '/api';
 
-// Fallback mock instruments for offline demonstration
-export const MOCK_INSTRUMENTS = [
-  {
-    id: 'inst-001',
-    _id: 'inst-001',
-    modelName: 'Essae DS-215 Precision Counter Scale',
-    accuracyClass: 'III',
-    maxCapacity: 15000,
-    minCapacity: 100,
-    verificationScaleInterval: 5,
-    scaleInterval: 5,
-    indicationType: 'Digital Electronic Display',
-    powerSource: '230V AC Mains / Internal Rechargeable Battery',
-    manufacturerId: {
-      name: 'Essae-Teraoka Pvt Ltd',
-      licenseNumber: 'IND/LM/2026/MFG-001',
-    },
-  },
-  {
-    id: 'inst-002',
-    _id: 'inst-002',
-    modelName: 'Avery Weigh-Tronix Platform Scale ZM400',
-    accuracyClass: 'III',
-    maxCapacity: 60000,
-    minCapacity: 400,
-    verificationScaleInterval: 20,
-    scaleInterval: 20,
-    indicationType: 'Digital Graphic Terminal',
-    powerSource: '230V AC Mains',
-    manufacturerId: {
-      name: 'Avery India Metrology Ltd',
-      licenseNumber: 'IND/LM/2026/MFG-002',
-    },
-  },
-  {
-    id: 'inst-003',
-    _id: 'inst-003',
-    modelName: 'Sartorius Cubis II High-Precision Microbalance',
-    accuracyClass: 'I',
-    maxCapacity: 220,
-    minCapacity: 1,
-    verificationScaleInterval: 0.001,
-    scaleInterval: 0.0001,
-    indicationType: 'Digital TFT Color Touchscreen',
-    powerSource: '100-240V AC Multi-adapter',
-    manufacturerId: {
-      name: 'Sartorius Lab Instruments',
-      licenseNumber: 'IND/LM/2026/MFG-003',
-    },
-  },
-];
+export function getAuthHeaders() {
+  const token = localStorage.getItem('nawi_jwt_token');
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+export const MOCK_INSTRUMENTS = [];
 
 export async function fetchInstruments() {
   try {
-    const res = await fetch(`${API_BASE}/instruments`);
+    const res = await fetch(`${API_BASE}/instruments`, {
+      headers: getAuthHeaders(),
+    });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    if (data.success && Array.isArray(data.data) && data.data.length > 0) {
+    if (data.success && Array.isArray(data.data)) {
       return data.data;
     }
   } catch (err) {
-    console.warn('Backend instruments unavailable, using standard metrology presets:', err.message);
+    console.warn('Backend instruments unavailable:', err.message);
   }
-  return MOCK_INSTRUMENTS;
+  return [];
 }
 
 export async function fetchTestApplicability(instrumentId, evaluationType, instrumentObj) {
   try {
     const res = await fetch(`${API_BASE}/compliance/test-applicability`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify({
         instrumentId,
         evaluationType,
@@ -123,7 +84,7 @@ export async function createEvaluationSession(payload) {
   try {
     const res = await fetch(`${API_BASE}/evaluations`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify(payload),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -137,11 +98,11 @@ export async function createEvaluationSession(payload) {
 
   // Local fallback session
   return {
-    id: `eval-local-${Date.now()}`,
-    _id: `eval-local-${Date.now()}`,
+    id: payload.id || `eval-local-${Date.now()}`,
+    _id: payload._id || `eval-local-${Date.now()}`,
     instrumentId: payload.instrument || payload.instrumentId,
     evaluationType: payload.evaluationType,
-    status: 'DRAFT',
+    status: payload.status || 'SUBMITTED',
     overallVerdict: null,
     environmentalConditions: payload.environmentalConditions || payload.labConditions,
     notes: payload.notes || '',
@@ -152,7 +113,9 @@ export async function createEvaluationSession(payload) {
 
 export async function fetchEvaluationById(evaluationId) {
   try {
-    const res = await fetch(`${API_BASE}/evaluations/${evaluationId}`);
+    const res = await fetch(`${API_BASE}/evaluations/${evaluationId}`, {
+      headers: getAuthHeaders(),
+    });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (data.success && data.data) {
@@ -168,7 +131,7 @@ export async function calculateAndPersistTest(evaluationId, testType, observatio
   try {
     const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/tests/${testType}/calculate`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify({
         observations,
         operator,
@@ -187,7 +150,7 @@ export async function calculateAndPersistTest(evaluationId, testType, observatio
     try {
       const res2 = await fetch(`${API_BASE}/compliance/calculate`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           testType,
           observations,
@@ -218,7 +181,7 @@ export async function fetchOverallVerdict(evaluationId, localTests = []) {
   try {
     const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/overall-verdict`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
     });
     const data = await res.json();
     if (res.ok && data.success) {
@@ -255,234 +218,30 @@ export async function fetchOverallVerdict(evaluationId, localTests = []) {
 // 4-ROLE APPLICATION & WORKFLOW ENGINE API HELPERS
 // ============================================================================
 
-export const SEED_APPLICATIONS = [
-  {
-    id: 'APP-2026-001',
-    applicationId: 'APP-2026-001',
-    _id: 'eval-001',
-    status: 'UNDER_REVIEW',
-    overallVerdict: 'PASS',
-    modelName: 'Essae DS-215 Precision Counter Scale',
-    manufacturerName: 'Essae-Teraoka Pvt Ltd',
-    licenseNumber: 'IND/LM/2026/MFG-001',
-    applicantEmail: 'rajesh.sharma@essae.example.com',
-    evaluationType: 'pattern_approval',
-    assignedOfficer: 'Er. Sunita Verma',
-    createdAt: '2026-09-18T10:30:00.000Z',
-    instrument: {
-      id: 'inst-001',
-      modelName: 'Essae DS-215 Precision Counter Scale',
-      accuracyClass: 'III',
-      maxCapacity: 15000,
-      minCapacity: 100,
-      verificationScaleInterval: 5,
-      scaleInterval: 5,
-      indicationType: 'Digital Electronic Display',
-      powerSource: '230V AC Mains / Internal Rechargeable Battery',
-      manufacturerId: {
-        name: 'Essae-Teraoka Pvt Ltd',
-        licenseNumber: 'IND/LM/2026/MFG-001',
-      },
-    },
-    evaluatorRemarks: 'Instrument successfully passed all 14 statutory OIML R-76 pattern approval tests. Intrinsic errors and temperature coefficients are strictly within Class III MPE limits.',
-    notes: 'Standard 15kg/5g dual range commercial table top scale.',
-    tests: [
-      {
-        testType: 'accuracy',
-        oimlReference: 'OIML R 76-1 Clause A.4.4',
-        verdict: 'PASS',
-        appliedMPE: 5,
-        calculated: { maxError: 1.5, error: 1.5 },
-      },
-      {
-        testType: 'repeatability',
-        oimlReference: 'OIML R 76-1 Clause A.4.10',
-        verdict: 'PASS',
-        appliedMPE: 5,
-        calculated: { maxError: 2.0, error: 2.0 },
-      },
-      {
-        testType: 'eccentricity',
-        oimlReference: 'OIML R 76-1 Clause A.4.7',
-        verdict: 'PASS',
-        appliedMPE: 5,
-        calculated: { maxError: 2.5, error: 2.5 },
-      },
-      {
-        testType: 'discrimination',
-        oimlReference: 'OIML R 76-1 Clause A.4.8',
-        verdict: 'PASS',
-        appliedMPE: 5,
-        calculated: { maxError: 0.0, error: 0.0 },
-      },
-      {
-        testType: 'warm_up',
-        oimlReference: 'OIML R 76-1 Clause A.4.5',
-        verdict: 'PASS',
-        appliedMPE: 5,
-        calculated: { maxError: 1.0, error: 1.0 },
-      },
-    ],
-  },
-  {
-    id: 'APP-2026-002',
-    applicationId: 'APP-2026-002',
-    _id: 'eval-002',
-    status: 'UNDER_EVALUATION',
-    overallVerdict: null,
-    modelName: 'Avery Weigh-Tronix Platform Scale ZM400',
-    manufacturerName: 'Avery India Metrology Ltd',
-    licenseNumber: 'IND/LM/2026/MFG-002',
-    applicantEmail: 'testing@averyindia.example.com',
-    evaluationType: 'pattern_approval',
-    assignedOfficer: 'Er. Sunita Verma',
-    createdAt: '2026-09-19T08:15:00.000Z',
-    instrument: {
-      id: 'inst-002',
-      modelName: 'Avery Weigh-Tronix Platform Scale ZM400',
-      accuracyClass: 'III',
-      maxCapacity: 60000,
-      minCapacity: 400,
-      verificationScaleInterval: 20,
-      scaleInterval: 20,
-      indicationType: 'Digital Graphic Terminal',
-      powerSource: '230V AC Mains',
-      manufacturerId: {
-        name: 'Avery India Metrology Ltd',
-        licenseNumber: 'IND/LM/2026/MFG-002',
-      },
-    },
-    evaluatorRemarks: 'Testing in progress in Metrology Chamber B.',
-    notes: 'Heavy industrial bench platform scale.',
-    tests: [
-      {
-        testType: 'accuracy',
-        oimlReference: 'OIML R 76-1 Clause A.4.4',
-        verdict: 'PASS',
-        appliedMPE: 20,
-        calculated: { maxError: 6.0, error: 6.0 },
-      },
-    ],
-  },
-  {
-    id: 'APP-2026-003',
-    applicationId: 'APP-2026-003',
-    _id: 'eval-003',
-    status: 'SUBMITTED',
-    overallVerdict: null,
-    modelName: 'Sartorius Cubis II High-Precision Microbalance',
-    manufacturerName: 'Sartorius Lab Instruments',
-    licenseNumber: 'IND/LM/2026/MFG-003',
-    applicantEmail: 'compliance@sartorius.example.com',
-    evaluationType: 'pattern_approval',
-    assignedOfficer: 'Er. Sunita Verma',
-    createdAt: '2026-09-19T14:45:00.000Z',
-    instrument: {
-      id: 'inst-003',
-      modelName: 'Sartorius Cubis II High-Precision Microbalance',
-      accuracyClass: 'I',
-      maxCapacity: 220,
-      minCapacity: 1,
-      verificationScaleInterval: 0.001,
-      scaleInterval: 0.0001,
-      indicationType: 'Digital TFT Color Touchscreen',
-      powerSource: '100-240V AC Multi-adapter',
-      manufacturerId: {
-        name: 'Sartorius Lab Instruments',
-        licenseNumber: 'IND/LM/2026/MFG-003',
-      },
-    },
-    notes: 'Analytical laboratory microbalance for pharmaceutical compliance.',
-    tests: [],
-  },
-  {
-    id: 'APP-2026-004',
-    applicationId: 'APP-2026-004',
-    _id: 'eval-004',
-    status: 'CORRECTION_REQUIRED',
-    overallVerdict: 'INCOMPLETE',
-    modelName: 'Mettler Toledo Bench Scale BBA231',
-    manufacturerName: 'Mettler Toledo India Pvt Ltd',
-    licenseNumber: 'IND/LM/2026/MFG-004',
-    applicantEmail: 'service@mt.example.com',
-    evaluationType: 'initial_verification',
-    assignedOfficer: 'Er. Sunita Verma',
-    createdAt: '2026-09-17T09:00:00.000Z',
-    correctionNotes: 'Tare mechanism test returned 1.5e error at 50% Max load. Please recalibrate tare curve and re-submit declaration.',
-    instrument: {
-      id: 'inst-004',
-      modelName: 'Mettler Toledo Bench Scale BBA231',
-      accuracyClass: 'III',
-      maxCapacity: 30000,
-      minCapacity: 200,
-      verificationScaleInterval: 10,
-      scaleInterval: 10,
-      indicationType: 'Digital LED Terminal',
-      powerSource: '230V AC Mains',
-      manufacturerId: {
-        name: 'Mettler Toledo India Pvt Ltd',
-        licenseNumber: 'IND/LM/2026/MFG-004',
-      },
-    },
-    tests: [],
-  },
-  {
-    id: 'APP-2026-005',
-    applicationId: 'APP-2026-005',
-    _id: 'eval-005',
-    status: 'APPROVED',
-    overallVerdict: 'PASS',
-    modelName: 'CAS AP-1 Price Computing Scale',
-    manufacturerName: 'CAS India Metrology Pvt Ltd',
-    licenseNumber: 'IND/LM/2026/MFG-005',
-    applicantEmail: 'support@casindia.example.com',
-    evaluationType: 'pattern_approval',
-    assignedOfficer: 'Er. Sunita Verma',
-    reviewedBy: 'Dr. Anand Deshmukh',
-    reviewedAt: '2026-09-16T16:00:00.000Z',
-    createdAt: '2026-09-15T11:30:00.000Z',
-    instrument: {
-      id: 'inst-005',
-      modelName: 'CAS AP-1 Price Computing Scale',
-      accuracyClass: 'III',
-      maxCapacity: 15000,
-      minCapacity: 100,
-      verificationScaleInterval: 5,
-      scaleInterval: 5,
-      indicationType: 'VFD Dual Display',
-      powerSource: '230V AC Mains',
-      manufacturerId: {
-        name: 'CAS India Metrology Pvt Ltd',
-        licenseNumber: 'IND/LM/2026/MFG-005',
-      },
-    },
-    evaluatorRemarks: 'Full compliance verified. All tests comply with OIML R-76 tolerances.',
-    reviewerRemarks: 'Model Approval Certificate issued under OIML R-76-1:2006. Valid for 10 years.',
-    tests: [
-      { testType: 'accuracy', oimlReference: 'OIML R 76-1 Clause A.4.4', verdict: 'PASS', appliedMPE: 5, calculated: { maxError: 1.0 } },
-      { testType: 'repeatability', oimlReference: 'OIML R 76-1 Clause A.4.10', verdict: 'PASS', appliedMPE: 5, calculated: { maxError: 1.5 } },
-    ],
-  },
-];
+export const SEED_APPLICATIONS = [];
 
 export async function fetchApplications() {
   try {
-    const res = await fetch(`${API_BASE}/evaluations`);
+    const res = await fetch(`${API_BASE}/evaluations`, {
+      headers: getAuthHeaders(),
+    });
     if (res.ok) {
       const data = await res.json();
-      if (data.success && Array.isArray(data.data) && data.data.length > 0) {
+      if (data.success && Array.isArray(data.data)) {
         return data.data;
       }
     }
   } catch (err) {
-    console.warn('Backend evaluations endpoint unavailable, using seeded dataset:', err.message);
+    console.warn('Backend evaluations endpoint unavailable:', err.message);
   }
-  return SEED_APPLICATIONS;
+  return [];
 }
 
 export async function fetchOimlRules() {
   try {
-    const res = await fetch(`${API_BASE}/compliance/rules`);
+    const res = await fetch(`${API_BASE}/compliance/rules`, {
+      headers: getAuthHeaders(),
+    });
     if (res.ok) {
       const data = await res.json();
       if (data.success && Array.isArray(data.data)) {
@@ -499,7 +258,7 @@ export async function updateOimlRule(ruleId, payload) {
   try {
     const res = await fetch(`${API_BASE}/compliance/rules/${ruleId}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify(payload),
     });
     if (res.ok) {
@@ -519,7 +278,7 @@ export async function generateOfficialReport(evaluationId) {
   try {
     const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/generate-report`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
     });
     const data = await res.json();
     if (res.ok && data.success) {
@@ -534,7 +293,9 @@ export async function generateOfficialReport(evaluationId) {
 
 export async function fetchReportPreviewData(evaluationId) {
   try {
-    const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/report/data`);
+    const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/report/data`, {
+      headers: getAuthHeaders(),
+    });
     const data = await res.json();
     if (res.ok && data.success) {
       return data.data;
@@ -550,7 +311,7 @@ export async function signEvaluationReport(evaluationId, { name, designation, de
   try {
     const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/sign-report`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify({ name, designation, department, notes }),
     });
     const data = await res.json();
@@ -568,7 +329,7 @@ export async function uploadEvaluationAttachment(evaluationId, { fileUrl, type, 
   try {
     const res = await fetch(`${API_BASE}/evaluations/${evaluationId}/attachments`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify({ fileUrl, type, caption, uploadedBy }),
     });
     const data = await res.json();

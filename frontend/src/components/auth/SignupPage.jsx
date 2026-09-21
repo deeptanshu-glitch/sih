@@ -9,7 +9,7 @@ export default function SignupPage({ onNavigateToLogin, onSuccess }) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [organization, setOrganization] = useState('');
-  const [designation, setDesignation] = useState('engineer');
+  const [designation, setDesignation] = useState('applicant');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -143,9 +143,9 @@ export default function SignupPage({ onNavigateToLogin, onSuccess }) {
                   onChange={(e) => setDesignation(e.target.value)}
                   className="block w-full px-3 py-1.5 border border-[#D9E0EA] rounded bg-[#F5F7FA] text-xs text-[#172033] font-semibold focus:outline-hidden focus:border-[#0B3A82] focus:bg-white cursor-pointer"
                 >
+                  <option value="applicant">applicant (Authorized Manufacturer / Vendor)</option>
                   <option value="engineer">engineer (Metrological Test Officer)</option>
                   <option value="reviewer">reviewer (Approving Authority)</option>
-                  <option value="admin">admin (System Administrator)</option>
                 </select>
               </div>
             </div>

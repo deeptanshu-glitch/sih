@@ -24,10 +24,10 @@ const userSchema = new mongoose.Schema(
     role: {
       type: String,
       enum: {
-        values: ['admin', 'reviewer', 'engineer'],
-        message: 'Role must be one of: admin, reviewer, engineer',
+        values: ['admin', 'reviewer', 'engineer', 'applicant'],
+        message: 'Role must be one of: admin, reviewer, engineer, applicant',
       },
-      default: 'engineer',
+      default: 'applicant',
       required: true,
     },
     name: {

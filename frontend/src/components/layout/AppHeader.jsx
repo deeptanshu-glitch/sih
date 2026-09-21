@@ -15,32 +15,59 @@ export default function AppHeader({ onOpenReport, activeApplication }) {
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
 
-  const notifications = [
-    {
-      id: 1,
-      title: 'Application Under Statutory Review',
-      detail: 'Model DS-215 submitted for final approval review.',
-      time: '10 mins ago',
-      type: 'info',
-    },
-    {
-      id: 2,
-      title: 'OIML Test Observation Recorded',
-      detail: 'Repeatability Test completed with PASS determination.',
-      time: '1 hour ago',
-      type: 'success',
-    },
-    {
-      id: 3,
-      title: 'Correction Request Issued',
-      detail: 'Model BBA231 requires Tare mechanism re-verification.',
-      time: 'Yesterday',
-      type: 'warning',
-    },
-  ];
-
   const userDisplayName = currentUser?.name || currentUser?.email || 'Authenticated User';
   const userRoleTitle = currentUser?.roleTitle || currentRole?.toUpperCase() || 'User';
+
+  // Derive notifications dynamically based on active user and applications list
+  const userNotifications = React.useMemo(() => {
+    if (!currentUser) return [];
+    
+    // Filter apps relevant to current user
+    const myApps = Array.isArray(activeApplication) 
+      ? activeApplication 
+      : [];
+
+    const notes = [];
+    myApps.forEach((app, idx) => {
+      if (app.status === 'CORRECTION_REQUIRED') {
+        notes.push({
+          id: `corr-${app.id || idx}`,
+          title: 'Action Required: Correction Issued',
+          detail: `Model ${app.modelName || app.instrument?.modelName || 'Scale'} requires rectification response.`,
+          time: 'Active',
+          type: 'warning',
+        });
+      } else if (app.status === 'APPROVED' || app.status === 'PASS') {
+        notes.push({
+          id: `appr-${app.id || idx}`,
+          title: 'Pattern Approval Certificate Issued',
+          detail: `Model ${app.modelName || app.instrument?.modelName || 'Scale'} approved under OIML R-76.`,
+          time: 'Completed',
+          type: 'success',
+        });
+      } else if (app.status === 'UNDER_EVALUATION' || app.status === 'IN_PROGRESS') {
+        notes.push({
+          id: `eval-${app.id || idx}`,
+          title: 'Laboratory Testing In Progress',
+          detail: `OIML R-76 statutory verification ongoing for ${app.modelName || 'instrument'}.`,
+          time: 'In Progress',
+          type: 'info',
+        });
+      }
+    });
+
+    if (notes.length === 0) {
+      notes.push({
+        id: 'welcome-1',
+        title: 'Welcome to National Metrology Portal',
+        detail: `Authenticated as ${userDisplayName} (${userRoleTitle}).`,
+        time: 'Just now',
+        type: 'info',
+      });
+    }
+
+    return notes;
+  }, [currentUser, activeApplication, userDisplayName, userRoleTitle]);
 
   return (
     <header className="sticky top-0 z-40 bg-white border-b border-[#D9E0EA] shadow-xs">
@@ -117,19 +144,21 @@ export default function AppHeader({ onOpenReport, activeApplication }) {
               title="View statutory alerts and updates"
             >
               <Bell className="w-4 h-4 text-[#0B3A82]" />
-              <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#B3261E]"></span>
+              {userNotifications.length > 0 && (
+                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#B3261E]"></span>
+              )}
             </button>
 
             {isNotificationOpen && (
               <div className="absolute right-0 mt-2 w-80 rounded-lg border border-[#D9E0EA] bg-white p-3 shadow-xl z-50">
                 <div className="flex items-center justify-between border-b border-[#D9E0EA] pb-2 mb-2">
-                  <span className="text-xs font-bold text-[#0B3A82] uppercase">Notifications & Alerts</span>
+                  <span className="text-xs font-bold text-[#0B3A82] uppercase">Notifications ({userNotifications.length})</span>
                   <button onClick={() => setIsNotificationOpen(false)} className="text-[#667085] hover:text-[#172033] cursor-pointer">
                     <X className="w-4 h-4" />
                   </button>
                 </div>
-                <div className="space-y-2">
-                  {notifications.map((n) => (
+                <div className="space-y-2 max-h-64 overflow-y-auto">
+                  {userNotifications.map((n) => (
                     <div key={n.id} className="p-2 rounded bg-[#F5F7FA] border border-[#D9E0EA] text-xs">
                       <p className="font-semibold text-[#172033]">{n.title}</p>
                       <p className="text-[11px] text-[#667085] mt-0.5">{n.detail}</p>

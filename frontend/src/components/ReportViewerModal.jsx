@@ -32,11 +32,16 @@ import {
   getDocxReportUrl,
 } from '../services/api';
 
+import { useAuth } from '../context/AuthContext';
+
 export default function ReportViewerModal({
   evaluationSession,
   testResults,
   onClose,
 }) {
+  const { currentRole, currentUser } = useAuth();
+  const isReviewer = currentRole === 'reviewer' || currentRole === 'admin';
+
   const evaluationId =
     evaluationSession?.session?.id ||
     evaluationSession?.session?._id ||
@@ -51,9 +56,9 @@ export default function ReportViewerModal({
   const [showSignModal, setShowSignModal] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [signForm, setSignForm] = useState({
-    name: 'Dr. V. K. Sharma',
-    designation: 'Director & Lead Metrologist',
-    department: 'Legal Metrology Lab / Department of Consumer Affairs',
+    name: currentUser?.name || currentUser?.email || 'Dr. V. K. Sharma',
+    designation: currentUser?.roleTitle || 'Director & Lead Metrologist',
+    department: 'Legal Metrology Division / Department of Consumer Affairs',
     notes: 'Model evaluation conducted in full accordance with OIML R-76 standards.',
   });
   const [signing, setSigning] = useState(false);
@@ -347,19 +352,21 @@ export default function ReportViewerModal({
               Download Word (.docx)
             </a>
 
-            {/* Digital Sign-Off Button */}
-            <button
-              type="button"
-              onClick={() => setShowSignModal(true)}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all border ${
-                reportData?.signature?.isSigned
-                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/30'
-                  : 'bg-amber-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30'
-              }`}
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              {reportData?.signature?.isSigned ? 'Signed & Verified' : 'Digital Sign-Off'}
-            </button>
+            {/* Digital Sign-Off Button - Only available to Reviewer / Approving Authority */}
+            {isReviewer && (
+              <button
+                type="button"
+                onClick={() => setShowSignModal(true)}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all border ${
+                  reportData?.signature?.isSigned
+                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/30'
+                    : 'bg-amber-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                {reportData?.signature?.isSigned ? 'Signed & Verified' : 'Digital Sign-Off'}
+              </button>
+            )}
 
             {/* Print Button */}
             <button
@@ -390,6 +397,21 @@ export default function ReportViewerModal({
               Official OIML R-76 PDF and Editable Word (.docx) documents generated and synchronized with zero drift!
             </span>
             <span className="font-mono text-[11px] text-emerald-400">Status: SAVED IN REPOSITORY</span>
+          </div>
+        )}
+
+        {/* Unsigned / Pending Statutory Approval Warning Banner */}
+        {reportData && !reportData.signature?.isSigned && (
+          <div className="bg-amber-500/15 border-b border-amber-500/30 px-6 py-2.5 flex items-center justify-between text-xs text-amber-300 font-medium">
+            <span className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0" />
+              <span>
+                <strong>Draft Evaluation Report:</strong> Awaiting test completion by testing engineer & official digital signature from Approving Authority (DoCA / LMD).
+              </span>
+            </span>
+            <span className="font-mono text-[10px] bg-amber-500/20 px-2 py-0.5 rounded text-amber-300 uppercase font-bold">
+              PENDING AUTHORITY SIGNATURE
+            </span>
           </div>
         )}
 
@@ -633,15 +655,17 @@ export default function ReportViewerModal({
                       ) : (
                         <div className="space-y-2">
                           <p className="text-[11px] text-amber-800 italic">
-                            Awaiting official digital sign-off from designated Legal Metrology Director.
+                            Awaiting official digital sign-off from designated Legal Metrology Director / Reviewing Authority.
                           </p>
-                          <button
-                            type="button"
-                            onClick={() => setShowSignModal(true)}
-                            className="bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg shadow transition-all"
-                          >
-                            Apply Official Sign-off Now
-                          </button>
+                          {isReviewer && (
+                            <button
+                              type="button"
+                              onClick={() => setShowSignModal(true)}
+                              className="bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg shadow transition-all"
+                            >
+                              Apply Official Sign-off Now
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>

@@ -31,6 +31,11 @@ export default function ApplicationTracker({
   const [selectedClass, setSelectedClass] = useState('ALL');
   const [activeAppDetail, setActiveAppDetail] = useState(null);
 
+  // Sync selectedStatus with filterStatus prop changes
+  React.useEffect(() => {
+    setSelectedStatus(filterStatus);
+  }, [filterStatus]);
+
   const filteredApps = applications.filter((app) => {
     const inst = app.instrument || app;
     const matchesSearch =
@@ -194,14 +199,14 @@ export default function ApplicationTracker({
                           <span>Track</span>
                         </button>
 
-                        {(isApproved || app.tests?.length > 0) && (
+                        {isApproved && (
                           <button
                             onClick={() => onOpenReport(app)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#0B3A82] hover:bg-[#082A5E] text-white text-[11px] font-bold transition-all shadow-xs"
-                            title="View official OIML test results and certificate"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#16803C] hover:bg-[#116630] text-white text-[11px] font-bold transition-all shadow-xs"
+                            title="Download official OIML Certificate of Conformity"
                           >
                             <FileText className="w-3 h-3" />
-                            <span>Report</span>
+                            <span>Certificate</span>
                           </button>
                         )}
                       </td>

@@ -50,14 +50,13 @@ export async function signup(req, res, next) {
     }
 
     // Determine user role: prioritize explicit designation from signup form
-    const allowedRoles = ['admin', 'reviewer', 'engineer'];
-    let userRole = 'engineer';
+    const allowedRoles = ['applicant', 'reviewer', 'engineer'];
+    let userRole = 'applicant';
 
     if (designation && allowedRoles.includes(designation.toLowerCase().trim())) {
       userRole = designation.toLowerCase().trim();
-    } else if (role && allowedRoles.includes(role.toLowerCase().trim()) && !designation) {
-      // Security rule: plain 'role' payload without designation defaults to engineer
-      userRole = 'engineer';
+    } else if (role && allowedRoles.includes(role.toLowerCase().trim())) {
+      userRole = role.toLowerCase().trim();
     }
 
     const newUser = new User({

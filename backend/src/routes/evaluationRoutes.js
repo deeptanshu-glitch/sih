@@ -67,13 +67,13 @@ router
 // 3. Evaluation Core CRUD Endpoints
 router
   .route('/')
-  .post(authorize(['admin', 'reviewer', 'engineer']), createEvaluation)
-  .get(authorize(['admin', 'reviewer', 'engineer']), getEvaluations);
+  .post(authorize(['admin', 'reviewer', 'engineer', 'applicant']), createEvaluation)
+  .get(authorize(['admin', 'reviewer', 'engineer', 'applicant']), getEvaluations);
 
 router
   .route('/:id')
-  .get(authorize(['admin', 'reviewer', 'engineer']), getEvaluationById)
-  .put(authorize(['admin', 'reviewer', 'engineer']), updateEvaluation)
+  .get(authorize(['admin', 'reviewer', 'engineer', 'applicant']), getEvaluationById)
+  .put(authorize(['admin', 'reviewer', 'engineer', 'applicant']), updateEvaluation)
   .delete(authorize(['admin']), deleteEvaluation);
 
 export default router;

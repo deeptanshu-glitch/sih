@@ -53,7 +53,8 @@ import {
   fetchApplications, 
   calculateAndPersistTest, 
   fetchTestApplicability,
-  SEED_APPLICATIONS 
+  createEvaluationSession,
+  SEED_APPLICATIONS
 } from './services/api';
 
 import { 
@@ -74,10 +75,12 @@ function MainAppContent() {
   const { currentRole, currentUser, isAuthenticated } = useAuth();
   const [authScreen, setAuthScreen] = useState(null); // null, 'login', 'signup'
 
-  // Application database / state
-  const [applications, setApplications] = useState(SEED_APPLICATIONS);
+  // Application database / live state (empty until fetched from backend)
+  const [applications, setApplications] = useState([]);
+  const [appsLoading, setAppsLoading] = useState(true);
+  const [backendOnline, setBackendOnline] = useState(null); // null=checking, true=online, false=offline
   const [activeTab, setActiveTab] = useState('dashboard');
-  
+
   // Modals & Active Workflows
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isCorrectionModalOpen, setIsCorrectionModalOpen] = useState(false);
@@ -96,27 +99,95 @@ function MainAppContent() {
   const [isSummaryActive, setIsSummaryActive] = useState(false);
   const [testResults, setTestResults] = useState({});
 
+  // Sync activeTab with window.location.hash for true URL route navigation
+  useEffect(() => {
+    const handleHashChange = () => {
+      const hash = window.location.hash.replace('#', '');
+      if (hash) {
+        setActiveTab(hash);
+      }
+    };
+    if (window.location.hash) {
+      handleHashChange();
+    }
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  const changeTab = (newTab) => {
+    setActiveTab(newTab);
+    window.location.hash = newTab;
+    setSelectedReviewApp(null);
+  };
+
   // Reset view state on role switch
   useEffect(() => {
     setActiveTab('dashboard');
+    window.location.hash = 'dashboard';
     setSelectedReviewApp(null);
     setActiveEvaluationSession(null);
   }, [currentRole]);
 
-  // Load backend applications if online
-  useEffect(() => {
-    async function loadData() {
-      try {
-        const apps = await fetchApplications();
-        if (Array.isArray(apps) && apps.length > 0) {
-          setApplications(apps);
-        }
-      } catch (e) {
-        // Preserves seed dataset
+  // Helper to normalize evaluation objects for UI components
+  const normalizeApp = (app) => {
+    if (!app) return null;
+    const inst = app.instrument || app.instrumentId || {};
+    const mfg = inst.manufacturerId || {};
+    const cleanId = app.applicationId || app.id || app._id || 'APP-2026-001';
+    return {
+      ...app,
+      id: cleanId,
+      applicationId: cleanId,
+      status: app.status || 'SUBMITTED',
+      modelName: app.modelName || inst.modelName || 'Electronic Scale',
+      manufacturerName: app.manufacturerName || (typeof mfg === 'object' ? mfg.name : null) || 'Essae-Teraoka Pvt Ltd',
+      licenseNumber: app.licenseNumber || (typeof mfg === 'object' ? mfg.licenseNumber : null) || 'IND/LM/2026/MFG-001',
+      instrument: typeof inst === 'object' ? inst : { modelName: app.modelName },
+    };
+  };
+
+  // Load live applications from backend
+  const loadApplications = async () => {
+    setAppsLoading(true);
+    try {
+      const res = await fetch('/api/evaluations', {
+        headers: {
+          'Content-Type': 'application/json',
+          ...(localStorage.getItem('nawi_jwt_token') ? { Authorization: `Bearer ${localStorage.getItem('nawi_jwt_token')}` } : {}),
+        },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (data.success && Array.isArray(data.data) && data.data.length > 0) {
+        const normalized = data.data.map(normalizeApp);
+        setApplications((prev) => {
+          const map = new Map();
+          normalized.forEach((item) => {
+            const key = item.id || item._id || item.applicationId;
+            if (key) map.set(key, item);
+          });
+          prev.forEach((item) => {
+            const key = item.id || item._id || item.applicationId;
+            if (key && !map.has(key)) map.set(key, item);
+          });
+          return Array.from(map.values());
+        });
+        setBackendOnline(true);
       }
+    } catch (e) {
+      console.warn('Backend query notice:', e.message);
+    } finally {
+      setAppsLoading(false);
     }
-    loadData();
-  }, []);
+  };
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      loadApplications();
+    } else {
+      setAppsLoading(false);
+    }
+  }, [isAuthenticated, currentRole]);
 
   // Compute live counts for sidebar badges
   const counts = {
@@ -143,21 +214,14 @@ function MainAppContent() {
   };
 
   // 1. APPLICANT ACTIONS
-  const handleSaveDraft = (formData) => {
-    const newDraft = {
-      id: `APP-2026-00${applications.length + 1}`,
-      applicationId: `APP-2026-00${applications.length + 1}`,
-      _id: `eval-draft-${Date.now()}`,
+  const handleSaveDraft = async (formData) => {
+    const payload = {
+      evaluationType: formData.evaluationType || 'pattern_approval',
       status: 'DRAFT',
-      overallVerdict: null,
-      modelName: formData.modelName,
-      manufacturerName: formData.manufacturerName,
-      licenseNumber: formData.licenseNumber,
+      applicantName: formData.contactPerson || formData.manufacturerName,
       applicantEmail: formData.applicantEmail,
-      evaluationType: formData.evaluationType,
-      createdAt: new Date().toISOString(),
+      assignedOfficer: 'Er. Sunita Verma',
       instrument: {
-        id: `inst-draft-${Date.now()}`,
         modelName: formData.modelName,
         accuracyClass: formData.accuracyClass,
         maxCapacity: parseFloat(formData.maxCapacity),
@@ -171,28 +235,28 @@ function MainAppContent() {
           licenseNumber: formData.licenseNumber,
         },
       },
-      tests: [],
       notes: formData.notes,
     };
-    setApplications((prev) => [newDraft, ...prev]);
+
+    const serverSession = await createEvaluationSession(payload);
+    const normalized = normalizeApp(serverSession || {
+      ...payload,
+      id: `APP-2026-00${applications.length + 1}`,
+      applicationId: `APP-2026-00${applications.length + 1}`,
+      createdAt: new Date().toISOString(),
+    });
+    setApplications((prev) => [normalized, ...prev.filter((a) => (a.id || a._id) !== (normalized.id || normalized._id))]);
+    loadApplications();
   };
 
-  const handleSubmitApplication = (formData) => {
-    const newSubmission = {
-      id: `APP-2026-00${applications.length + 1}`,
-      applicationId: `APP-2026-00${applications.length + 1}`,
-      _id: `eval-sub-${Date.now()}`,
+  const handleSubmitApplication = async (formData) => {
+    const payload = {
+      evaluationType: formData.evaluationType || 'pattern_approval',
       status: 'SUBMITTED',
-      overallVerdict: null,
-      modelName: formData.modelName,
-      manufacturerName: formData.manufacturerName,
-      licenseNumber: formData.licenseNumber,
+      applicantName: formData.contactPerson || formData.manufacturerName,
       applicantEmail: formData.applicantEmail,
-      evaluationType: formData.evaluationType,
       assignedOfficer: 'Er. Sunita Verma',
-      createdAt: new Date().toISOString(),
       instrument: {
-        id: `inst-sub-${Date.now()}`,
         modelName: formData.modelName,
         accuracyClass: formData.accuracyClass,
         maxCapacity: parseFloat(formData.maxCapacity),
@@ -206,10 +270,18 @@ function MainAppContent() {
           licenseNumber: formData.licenseNumber,
         },
       },
-      tests: [],
       notes: formData.notes,
     };
-    setApplications((prev) => [newSubmission, ...prev]);
+
+    const serverSession = await createEvaluationSession(payload);
+    const normalized = normalizeApp(serverSession || {
+      ...payload,
+      id: `APP-2026-00${applications.length + 1}`,
+      applicationId: `APP-2026-00${applications.length + 1}`,
+      createdAt: new Date().toISOString(),
+    });
+    setApplications((prev) => [normalized, ...prev.filter((a) => (a.id || a._id) !== (normalized.id || normalized._id))]);
+    loadApplications();
     setActiveTab('submitted_applications');
   };
 
@@ -275,6 +347,37 @@ function MainAppContent() {
     setTestResults((prev) => {
       const updated = { ...prev, [testType]: result };
       return updated;
+    });
+
+    // Update active evaluation session object in real-time
+    setActiveEvaluationSession((prev) => {
+      if (!prev) return prev;
+      const sessionObj = prev.session || {};
+      const currentTests = Array.isArray(sessionObj.tests) ? [...sessionObj.tests] : [];
+      const idx = currentTests.findIndex((t) => t.testType === testType);
+      const newEntry = {
+        testType,
+        observations,
+        calculated: result.calculated,
+        appliedMPE: result.appliedMPE,
+        verdict: result.verdict,
+        ruleId: result.ruleId,
+        oimlReference: result.oimlReference,
+        ruleVersion: result.ruleVersion,
+        operator,
+        performedAt: new Date(),
+      };
+      if (idx >= 0) currentTests[idx] = newEntry;
+      else currentTests.push(newEntry);
+
+      return {
+        ...prev,
+        session: {
+          ...sessionObj,
+          status: 'IN_PROGRESS',
+          tests: currentTests,
+        },
+      };
     });
 
     // Also update applications master list
@@ -371,7 +474,29 @@ function MainAppContent() {
 
   // Report Modal Opener Helper
   const handleOpenReport = (app) => {
-    const target = app || applications[0];
+    const target = app || (applications && applications.length > 0 ? applications[0] : null);
+    if (!target) {
+      alert('No application selected or available to view report.');
+      return;
+    }
+
+    const isApplicant = currentRole === 'applicant' || currentRole === 'manufacturer';
+    const isApproved = target.status === 'APPROVED' || target.status === 'PASS';
+    const isSigned = target.signedBy?.status === 'SIGNED';
+    const testCount = Array.isArray(target.tests) ? target.tests.length : 0;
+
+    // 1. Guard for Applicants / Manufacturers: Only allow report viewing if APPROVED and SIGNED
+    if (isApplicant && (!isApproved || !isSigned)) {
+      alert('Official OIML Test Report & Certificate of Conformity is not accessible.\n\nStatutory reports are issued ONLY after the testing engineer completes evaluation and the Approving Authority digitally signs the certificate.');
+      return;
+    }
+
+    // 2. Guard for Engineers / Evaluators / Reviewers: Cannot open report if 0 tests evaluated
+    if (testCount === 0 && !isApproved) {
+      alert('Cannot view report: No OIML metrological tests have been evaluated for this instrument application yet.');
+      return;
+    }
+
     const inst = target.instrument || target;
 
     const sessionData = {
@@ -508,57 +633,81 @@ function MainAppContent() {
       }
       if (activeTab === 'my_applications') {
         return (
-          <ApplicationTracker
-            applications={applications}
-            onOpenReport={handleOpenReport}
-            onOpenCorrectionModal={(app) => {
-              setSelectedCorrectionApp(app);
-              setIsCorrectionModalOpen(true);
-            }}
-            onOpenDetailsModal={handleOpenDetailsModal}
-          />
+          <div className="space-y-4">
+            <div className="border-b border-[#D9E0EA] pb-2">
+              <h2 className="text-sm font-bold text-[#0B3A82] uppercase tracking-wide">My Registered Applications</h2>
+              <p className="text-xs text-[#667085]">Complete list of applications submitted by your organization.</p>
+            </div>
+            <ApplicationTracker
+              applications={applications}
+              onOpenReport={handleOpenReport}
+              onOpenCorrectionModal={(app) => {
+                setSelectedCorrectionApp(app);
+                setIsCorrectionModalOpen(true);
+              }}
+              onOpenDetailsModal={handleOpenDetailsModal}
+            />
+          </div>
         );
       }
       if (activeTab === 'submitted_applications') {
         return (
-          <ApplicationTracker
-            applications={applications}
-            filterStatus="SUBMITTED"
-            onOpenReport={handleOpenReport}
-            onOpenCorrectionModal={(app) => {
-              setSelectedCorrectionApp(app);
-              setIsCorrectionModalOpen(true);
-            }}
-            onOpenDetailsModal={handleOpenDetailsModal}
-          />
+          <div className="space-y-4">
+            <div className="border-b border-[#D9E0EA] pb-2">
+              <h2 className="text-sm font-bold text-[#0B3A82] uppercase tracking-wide">Submitted Applications (In Queue)</h2>
+              <p className="text-xs text-[#667085]">Applications submitted and awaiting officer evaluation.</p>
+            </div>
+            <ApplicationTracker
+              applications={applications}
+              filterStatus="SUBMITTED"
+              onOpenReport={handleOpenReport}
+              onOpenCorrectionModal={(app) => {
+                setSelectedCorrectionApp(app);
+                setIsCorrectionModalOpen(true);
+              }}
+              onOpenDetailsModal={handleOpenDetailsModal}
+            />
+          </div>
         );
       }
       if (activeTab === 'corrections') {
         return (
-          <ApplicationTracker
-            applications={applications}
-            filterStatus="CORRECTION_REQUIRED"
-            onOpenReport={handleOpenReport}
-            onOpenCorrectionModal={(app) => {
-              setSelectedCorrectionApp(app);
-              setIsCorrectionModalOpen(true);
-            }}
-            onOpenDetailsModal={handleOpenDetailsModal}
-          />
+          <div className="space-y-4">
+            <div className="border-b border-[#D9E0EA] pb-2">
+              <h2 className="text-sm font-bold text-[#B3261E] uppercase tracking-wide">Corrections Required</h2>
+              <p className="text-xs text-[#667085]">Applications requiring manufacturer response or additional document submission.</p>
+            </div>
+            <ApplicationTracker
+              applications={applications}
+              filterStatus="CORRECTION_REQUIRED"
+              onOpenReport={handleOpenReport}
+              onOpenCorrectionModal={(app) => {
+                setSelectedCorrectionApp(app);
+                setIsCorrectionModalOpen(true);
+              }}
+              onOpenDetailsModal={handleOpenDetailsModal}
+            />
+          </div>
         );
       }
       if (activeTab === 'reports') {
         return (
-          <ApplicationTracker
-            applications={applications}
-            filterStatus="APPROVED"
-            onOpenReport={handleOpenReport}
-            onOpenCorrectionModal={(app) => {
-              setSelectedCorrectionApp(app);
-              setIsCorrectionModalOpen(true);
-            }}
-            onOpenDetailsModal={handleOpenDetailsModal}
-          />
+          <div className="space-y-4">
+            <div className="border-b border-[#D9E0EA] pb-2">
+              <h2 className="text-sm font-bold text-[#16803C] uppercase tracking-wide">Official OIML Certificates & Reports</h2>
+              <p className="text-xs text-[#667085]">Statutory pattern approval certificates and test evaluation records.</p>
+            </div>
+            <ApplicationTracker
+              applications={applications}
+              filterStatus="APPROVED"
+              onOpenReport={handleOpenReport}
+              onOpenCorrectionModal={(app) => {
+                setSelectedCorrectionApp(app);
+                setIsCorrectionModalOpen(true);
+              }}
+              onOpenDetailsModal={handleOpenDetailsModal}
+            />
+          </div>
         );
       }
       if (activeTab === 'profile') {
@@ -624,7 +773,7 @@ function MainAppContent() {
                   evaluationSession={activeEvaluationSession}
                   testResults={testResults}
                   applicability={activeEvaluationSession.applicability}
-                  onProceedToReport={() => handleOpenReport(activeEvaluationSession.session)}
+                  onSubmitForReview={() => handleEvaluatorSubmitForReview(activeEvaluationSession.session?.id || activeEvaluationSession.session?._id, 'OIML Evaluation completed by testing engineer.')}
                   onSelectTest={(id) => {
                     setActiveTestId(id);
                     setIsSummaryActive(false);
@@ -900,7 +1049,7 @@ function MainAppContent() {
       {/* Official Government Header with 4-Role Persona Switcher */}
       <AppHeader
         onOpenReport={() => handleOpenReport(applications[0])}
-        activeApplication={applications[0]}
+        activeApplication={applications}
       />
 
       {/* Main Portal Body: RoleSidebar + Active Role Screen Body */}
@@ -911,8 +1060,7 @@ function MainAppContent() {
             if (tabId === 'create_application') {
               setIsCreateModalOpen(true);
             } else {
-              setActiveTab(tabId);
-              setSelectedReviewApp(null);
+              changeTab(tabId);
             }
           }}
           counts={counts}

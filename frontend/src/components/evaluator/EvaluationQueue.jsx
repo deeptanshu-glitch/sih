@@ -158,13 +158,15 @@ export default function EvaluationQueue({
                       </button>
                     )}
 
-                    <button
-                      onClick={() => onOpenReport(app)}
-                      className="flex items-center gap-1 px-2.5 py-1 rounded border border-[#D9E0EA] bg-[#F5F7FA] hover:bg-white text-[#172033] text-xs font-semibold"
-                    >
-                      <FileText className="w-3.5 h-3.5 text-[#667085]" />
-                      <span>Report</span>
-                    </button>
+                    {(isCompleted || testsCount > 0) && (
+                      <button
+                        onClick={() => onOpenReport(app)}
+                        className="flex items-center gap-1 px-2.5 py-1 rounded border border-[#D9E0EA] bg-[#F5F7FA] hover:bg-white text-[#172033] text-xs font-semibold"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-[#667085]" />
+                        <span>Report</span>
+                      </button>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-1.5">

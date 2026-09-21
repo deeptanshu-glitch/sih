@@ -18,7 +18,7 @@ export default function OverallVerdictSummary({
   evaluationSession,
   testResults,
   applicability,
-  onProceedToReport,
+  onSubmitForReview,
   onSelectTest,
 }) {
   const [verdictData, setVerdictData] = useState(null);
@@ -164,14 +164,14 @@ export default function OverallVerdictSummary({
             </div>
           </div>
 
-          {/* Member 4 Report Hand-off Trigger Button */}
+          {/* Submit for Review Action Button */}
           <button
             type="button"
-            onClick={onProceedToReport}
+            onClick={onSubmitForReview}
             className="inline-flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm px-6 py-3.5 rounded-xl shadow-lg shadow-emerald-600/30 transition-all duration-200 flex-shrink-0"
           >
-            <span>Proceed to Generate Report</span>
-            <ArrowRight className="w-4 h-4" />
+            <ShieldCheck className="w-4 h-4" />
+            <span>Submit Completed Evaluation for Review</span>
           </button>
         </div>
       </div>

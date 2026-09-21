@@ -73,6 +73,11 @@ const testSchema = new mongoose.Schema(
  */
 const evaluationSchema = new mongoose.Schema(
   {
+    applicationId: {
+      type: String,
+      unique: true,
+      trim: true,
+    },
     instrumentId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Instrument',

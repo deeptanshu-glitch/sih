@@ -245,8 +245,22 @@ export async function generateReport(req, res, next) {
 export async function downloadPdfReport(req, res, next) {
   try {
     const { id } = req.params;
-    const { download } = req.query;
+    const { download, role } = req.query;
     const evaluation = await fetchPopulatedEvaluation(id);
+
+    const requesterRole = req.user?.role || role;
+    const isApplicant = requesterRole === 'applicant' || requesterRole === 'manufacturer';
+    const isSigned = evaluation.signedBy?.status === 'SIGNED';
+    const isApproved = evaluation.status === 'APPROVED' || evaluation.status === 'PASS';
+
+    // Applicant or public access requires completion of evaluation and digital sign-off by Authority
+    if (isApplicant && !isSigned && !isApproved) {
+      return res.status(403).json({
+        success: false,
+        error: 'Statutory Test Report / Certificate is not accessible until the evaluation is completed by the engineer and digitally signed by the Approving Authority.',
+      });
+    }
+
     const reportData = transformEvaluationToReportData(evaluation);
 
     const safeReportId = reportData.reportNumber.replace(/[^a-zA-Z0-9-_]/g, '_');
@@ -284,7 +298,22 @@ export async function downloadPdfReport(req, res, next) {
 export async function downloadDocxReport(req, res, next) {
   try {
     const { id } = req.params;
+    const { role } = req.query;
     const evaluation = await fetchPopulatedEvaluation(id);
+
+    const requesterRole = req.user?.role || role;
+    const isApplicant = requesterRole === 'applicant' || requesterRole === 'manufacturer';
+    const isSigned = evaluation.signedBy?.status === 'SIGNED';
+    const isApproved = evaluation.status === 'APPROVED' || evaluation.status === 'PASS';
+
+    // Applicant or public access requires completion of evaluation and digital sign-off by Authority
+    if (isApplicant && !isSigned && !isApproved) {
+      return res.status(403).json({
+        success: false,
+        error: 'Statutory Test Report / Certificate is not accessible until the evaluation is completed by the engineer and digitally signed by the Approving Authority.',
+      });
+    }
+
     const reportData = transformEvaluationToReportData(evaluation);
 
     const safeReportId = reportData.reportNumber.replace(/[^a-zA-Z0-9-_]/g, '_');

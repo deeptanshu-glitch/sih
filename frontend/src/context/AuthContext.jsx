@@ -42,6 +42,8 @@ export function AuthProvider({ children }) {
             ? 'System Administrator'
             : user.role === 'reviewer'
             ? 'Reviewer / Approving Authority'
+            : user.role === 'applicant'
+            ? 'Authorized Manufacturer / Applicant'
             : 'Metrological Test Engineer',
         avatar: user.name
           ? user.name

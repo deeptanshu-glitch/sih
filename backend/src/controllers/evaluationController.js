@@ -18,25 +18,51 @@ export async function createEvaluation(req, res, next) {
       notes,
     } = req.body;
 
-    if (!instrumentId) {
-      return res.status(400).json({
-        success: false,
-        error: 'instrumentId is required to start an evaluation session',
+    let targetInstrumentId = instrumentId;
+
+    // If payload contains inline instrument data instead of an existing instrumentId, create Instrument first
+    if (!targetInstrumentId && req.body.instrument) {
+      const instData = req.body.instrument;
+      
+      // Find or create Manufacturer
+      let mfg;
+      const mfgName = instData.manufacturerId?.name || instData.manufacturerName || req.body.applicantName || 'Essae-Teraoka Pvt Ltd';
+      const licenseNum = instData.manufacturerId?.licenseNumber || instData.licenseNumber || 'IND/LM/2026/MFG-001';
+
+      mfg = await Manufacturer.findOne({
+        $or: [{ licenseNumber: licenseNum }, { name: mfgName }],
       });
+
+      if (!mfg) {
+        mfg = await Manufacturer.create({
+          name: mfgName,
+          licenseNumber: licenseNum,
+          contactDetails: {
+            email: req.body.applicantEmail || 'applicant@example.com',
+            contactPerson: req.body.applicantName || mfgName,
+          },
+        });
+      }
+
+      const newInst = new Instrument({
+        modelName: instData.modelName || 'Electronic Scale',
+        accuracyClass: instData.accuracyClass || 'III',
+        maxCapacity: instData.maxCapacity || 15000,
+        minCapacity: instData.minCapacity || 100,
+        verificationScaleInterval: instData.verificationScaleInterval || 5,
+        scaleInterval: instData.scaleInterval || 5,
+        indicationType: instData.indicationType || 'Digital Electronic Display',
+        powerSource: instData.powerSource || '230V AC Mains',
+        manufacturerId: mfg._id,
+      });
+      await newInst.save();
+      targetInstrumentId = newInst._id;
     }
 
-    if (!mongoose.Types.ObjectId.isValid(instrumentId)) {
+    if (!targetInstrumentId) {
       return res.status(400).json({
         success: false,
-        error: `Invalid instrumentId: ${instrumentId}`,
-      });
-    }
-
-    const instrument = await Instrument.findById(instrumentId);
-    if (!instrument) {
-      return res.status(404).json({
-        success: false,
-        error: `Instrument with ID '${instrumentId}' not found`,
+        error: 'instrumentId or instrument specification object is required to start an evaluation session',
       });
     }
 
@@ -47,14 +73,23 @@ export async function createEvaluation(req, res, next) {
       atmosphericPressure: labConditions?.pressureHpa || labConditions?.atmosphericPressure,
     };
 
+    // Count existing evaluations to generate clean sequential Application ID
+    const count = await Evaluation.countDocuments();
+    const formattedAppId = `APP-2026-${String(count + 1).padStart(3, '0')}`;
+
     const evaluation = new Evaluation({
-      instrumentId,
+      applicationId: req.body.applicationId || formattedAppId,
+      instrumentId: targetInstrumentId,
       evaluationType,
-      status: 'DRAFT',
+      status: req.body.status || 'SUBMITTED',
       overallVerdict: null,
       environmentalConditions: envData,
       notes,
       tests: [],
+      createdBy: req.user?.id || req.user?._id || null,
+      applicantName: req.body.applicantName || req.user?.name || req.body.instrument?.manufacturerId?.name || '',
+      applicantEmail: req.body.applicantEmail || req.user?.email || '',
+      assignedOfficer: req.body.assignedOfficer || 'Er. Sunita Verma',
     });
 
     await evaluation.save();
@@ -84,6 +119,9 @@ export async function getEvaluations(req, res, next) {
     if (instrumentId && mongoose.Types.ObjectId.isValid(instrumentId)) {
       filter.instrumentId = instrumentId;
     }
+
+    // Return all evaluations for applicant, reviewer, engineer, and admin
+    // (In persona-based switching, applications should remain visible across roles)
 
     const evaluations = await Evaluation.find(filter)
       .populate({
