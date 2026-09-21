@@ -6,25 +6,29 @@ import {
   Save, 
   Send, 
   Info, 
-  CheckCircle2,
-  AlertCircle,
-  ArrowRight,
-  ArrowLeft,
-  FileCheck
+  CheckCircle2, 
+  AlertCircle, 
+  ArrowRight, 
+  ArrowLeft, 
+  FileCheck,
+  RefreshCw
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { createInstrument, createEvaluationSession, submitApplication } from '../../services/api';
 
-export default function CreateApplicationModal({ isOpen, onClose, onSaveDraft, onSubmitApplication }) {
+export default function CreateApplicationModal({ isOpen, onClose, onSuccess, onSaveDraft, onSubmitApplication }) {
   const { currentUser } = useAuth();
   const [currentStep, setCurrentStep] = useState(1);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [validationError, setValidationError] = useState('');
 
   const [formData, setFormData] = useState({
     // Step 1: Manufacturer
-    manufacturerName: currentUser.organization || 'Essae-Teraoka Pvt Ltd',
-    licenseNumber: currentUser.licenseNumber || 'IND/LM/2026/MFG-001',
-    applicantEmail: currentUser.email || 'rajesh.sharma@essae.example.com',
-    contactPerson: currentUser.name || 'Rajesh Sharma',
-    phone: '+91 80 2521 5400',
+    manufacturerName: currentUser?.organization || currentUser?.name || 'Essae-Teraoka Pvt Ltd',
+    licenseNumber: currentUser?.licenseNumber || 'IND/LM/2026/MFG-001',
+    applicantEmail: currentUser?.email || 'applicant@manufacturer.example.com',
+    contactPerson: currentUser?.name || 'Authorized Officer',
+    phone: currentUser?.phone || '+91 80 2521 5400',
     addressStreet: 'Plot 41, KIADB Industrial Area',
     addressCity: 'Bengaluru',
     addressState: 'Karnataka',
@@ -53,8 +57,6 @@ export default function CreateApplicationModal({ isOpen, onClose, onSaveDraft, o
     temperatureRange: '-10°C to +40°C',
     notes: 'Commercial bench/counter weighing instrument with digital price computing facility.',
   });
-
-  const [validationError, setValidationError] = useState('');
 
   if (!isOpen) return null;
 
@@ -121,19 +123,91 @@ export default function CreateApplicationModal({ isOpen, onClose, onSaveDraft, o
     setCurrentStep((prev) => prev - 1);
   };
 
-  const handleSaveDraft = () => {
+  const handleSaveDraft = async () => {
     if (!formData.modelName.trim()) {
       setValidationError('Please enter an Instrument Model Name to save a draft.');
       return;
     }
-    onSaveDraft(formData);
-    onClose();
+    setIsSubmitting(true);
+    setValidationError('');
+
+    try {
+      // 1. Create instrument in DB
+      const createdInst = await createInstrument({
+        modelName: formData.modelName,
+        modelNumber: formData.modelNumber,
+        instrumentType: formData.instrumentType,
+        accuracyClass: formData.accuracyClass,
+        maxCapacity: Number(formData.maxCapacity) || 15000,
+        minCapacity: Number(formData.minCapacity) || 100,
+        verificationScaleInterval: Number(formData.verificationScaleInterval) || 5,
+        scaleInterval: Number(formData.scaleInterval) || 5,
+        unit: 'g',
+        indicationType: formData.indicationType,
+        powerSource: formData.powerSource,
+        notes: formData.notes,
+      });
+
+      // 2. Create evaluation draft session
+      const instId = createdInst.id || createdInst._id;
+      await createEvaluationSession({
+        instrumentId: instId,
+        evaluationType: formData.evaluationType || 'pattern_approval',
+        notes: formData.notes,
+      });
+
+      if (onSaveDraft) onSaveDraft(formData);
+      if (onSuccess) onSuccess();
+      onClose();
+    } catch (err) {
+      setValidationError(err.message || 'Failed to save application draft in backend.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!validateStep(3)) return;
-    onSubmitApplication(formData);
-    onClose();
+    setIsSubmitting(true);
+    setValidationError('');
+
+    try {
+      // 1. Create instrument in DB
+      const createdInst = await createInstrument({
+        modelName: formData.modelName,
+        modelNumber: formData.modelNumber,
+        instrumentType: formData.instrumentType,
+        accuracyClass: formData.accuracyClass,
+        maxCapacity: Number(formData.maxCapacity) || 15000,
+        minCapacity: Number(formData.minCapacity) || 100,
+        verificationScaleInterval: Number(formData.verificationScaleInterval) || 5,
+        scaleInterval: Number(formData.scaleInterval) || 5,
+        unit: 'g',
+        indicationType: formData.indicationType,
+        powerSource: formData.powerSource,
+        notes: formData.notes,
+      });
+
+      // 2. Create evaluation draft
+      const instId = createdInst.id || createdInst._id;
+      const createdEval = await createEvaluationSession({
+        instrumentId: instId,
+        evaluationType: formData.evaluationType || 'pattern_approval',
+        notes: formData.notes,
+      });
+
+      // 3. Submit evaluation for statutory review
+      const evalId = createdEval.id || createdEval._id;
+      await submitApplication(evalId);
+
+      if (onSubmitApplication) onSubmitApplication(formData);
+      if (onSuccess) onSuccess();
+      onClose();
+    } catch (err) {
+      setValidationError(err.message || 'Failed to submit application to backend.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const steps = [
@@ -539,17 +613,19 @@ export default function CreateApplicationModal({ isOpen, onClose, onSaveDraft, o
         <div className="border-t border-[#D9E0EA] bg-[#F5F7FA] px-6 py-3 rounded-b-md flex items-center justify-between">
           <button
             onClick={handleSaveDraft}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#D9E0EA] bg-white text-xs font-semibold text-[#172033] hover:bg-[#F5F7FA]"
+            disabled={isSubmitting}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#D9E0EA] bg-white text-xs font-semibold text-[#172033] hover:bg-[#F5F7FA] disabled:opacity-50 cursor-pointer"
           >
             <Save className="w-3.5 h-3.5 text-[#667085]" />
-            <span>Save as Draft</span>
+            <span>{isSubmitting ? 'Saving Draft...' : 'Save as Draft'}</span>
           </button>
 
           <div className="flex items-center gap-2">
             {currentStep > 1 && (
               <button
                 onClick={handleBack}
-                className="flex items-center gap-1 px-3 py-1.5 rounded border border-[#D9E0EA] bg-white text-xs font-semibold text-[#172033]"
+                disabled={isSubmitting}
+                className="flex items-center gap-1 px-3 py-1.5 rounded border border-[#D9E0EA] bg-white text-xs font-semibold text-[#172033] disabled:opacity-50 cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Previous</span>
@@ -559,7 +635,7 @@ export default function CreateApplicationModal({ isOpen, onClose, onSaveDraft, o
             {currentStep < 5 ? (
               <button
                 onClick={handleNext}
-                className="flex items-center gap-1 px-4 py-1.5 rounded bg-[#0B3A82] text-xs font-bold text-white hover:bg-[#082A5E]"
+                className="flex items-center gap-1 px-4 py-1.5 rounded bg-[#0B3A82] text-xs font-bold text-white hover:bg-[#082A5E] cursor-pointer"
               >
                 <span>Continue</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -567,10 +643,15 @@ export default function CreateApplicationModal({ isOpen, onClose, onSaveDraft, o
             ) : (
               <button
                 onClick={handleSubmit}
-                className="flex items-center gap-1.5 px-5 py-1.5 rounded bg-[#16803C] text-xs font-bold text-white hover:bg-[#126630] shadow-xs"
+                disabled={isSubmitting}
+                className="flex items-center gap-1.5 px-5 py-1.5 rounded bg-[#16803C] hover:bg-[#126630] text-xs font-bold text-white shadow-xs disabled:opacity-50 cursor-pointer"
               >
-                <Send className="w-3.5 h-3.5" />
-                <span>Submit Application to Legal Metrology</span>
+                {isSubmitting ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Send className="w-3.5 h-3.5" />
+                )}
+                <span>{isSubmitting ? 'Submitting to Directorate...' : 'Submit Application to Legal Metrology'}</span>
               </button>
             )}
           </div>

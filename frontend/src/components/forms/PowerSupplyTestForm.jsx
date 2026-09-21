@@ -3,7 +3,17 @@ import { Plus, Trash2, Zap } from 'lucide-react';
 import TestFormLayout from '../TestFormLayout';
 import { OIML_TESTS_METADATA } from '../../constants/oimlTests';
 
-export default function PowerSupplyTestForm({ instrument, evaluationId, operator, onSubmitTest, persistedResult }) {
+export default function PowerSupplyTestForm({
+  instrument,
+  evaluationId,
+  operator,
+  onSubmitTest,
+  onCalculate,
+  persistedResult,
+  savedResult,
+  onAutoFill,
+  onClear,
+}) {
   const metadata = OIML_TESTS_METADATA.find((t) => t.id === 'power_supply');
 
   const defaultData = metadata.defaultObservations(instrument);
@@ -11,7 +21,7 @@ export default function PowerSupplyTestForm({ instrument, evaluationId, operator
   const [testConditions, setTestConditions] = useState(defaultData.testConditions);
 
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(persistedResult || null);
+  const [result, setResult] = useState(persistedResult || savedResult || null);
   const [validationError, setValidationError] = useState('');
 
   const maxCap = instrument?.maxCapacity || 15000;
@@ -39,6 +49,7 @@ export default function PowerSupplyTestForm({ instrument, evaluationId, operator
     setNominalVoltage(preset.nominalVoltage);
     setTestConditions(preset.testConditions);
     setValidationError('');
+    if (onAutoFill) onAutoFill();
   };
 
   const handleReset = () => {
@@ -51,6 +62,7 @@ export default function PowerSupplyTestForm({ instrument, evaluationId, operator
     ]);
     setResult(null);
     setValidationError('');
+    if (onClear) onClear();
   };
 
   const handleSubmit = async () => {
@@ -77,6 +89,12 @@ export default function PowerSupplyTestForm({ instrument, evaluationId, operator
       }
     }
 
+    const submitFn = onSubmitTest || (onCalculate ? (type, pl) => onCalculate(pl) : null);
+    if (!submitFn || typeof submitFn !== 'function') {
+      setValidationError('Submit handler is not configured.');
+      return;
+    }
+
     setLoading(true);
     try {
       const payload = {
@@ -90,7 +108,7 @@ export default function PowerSupplyTestForm({ instrument, evaluationId, operator
         })),
       };
 
-      const res = await onSubmitTest('power_supply', payload);
+      const res = await submitFn('power_supply', payload);
       setResult(res);
     } catch (err) {
       setValidationError(err.message || 'Calculation failed.');
@@ -106,22 +124,24 @@ export default function PowerSupplyTestForm({ instrument, evaluationId, operator
       onSubmit={handleSubmit}
       onLoadPreset={handleLoadPreset}
       onReset={handleReset}
+      onAutoFill={handleLoadPreset}
+      onClear={handleReset}
       loading={loading}
       result={result}
       validationError={validationError}
     >
       <div className="space-y-4">
-        <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 text-xs text-slate-300">
-          <strong className="text-white block mb-1">Clause 3.9.3 AC Voltage Variations:</strong>
+        <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-xs text-slate-700">
+          <strong className="text-slate-900 block mb-1">Clause 3.9.3 AC Voltage Variations:</strong>
           Weighing performance shall remain within MPE under extreme supply voltage limits: nominal (+10% and -15%).
         </div>
 
-        <div className="bg-slate-950/40 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div>
-            <label className="block text-xs font-semibold text-slate-200">
+            <label className="block text-xs font-semibold text-slate-800">
               Nominal Mains Voltage (V_nom)
             </label>
-            <p className="text-[11px] text-slate-500">Standard India supply: 230V AC 50Hz</p>
+            <p className="text-[11px] text-slate-600">Standard India supply: 230V AC 50Hz</p>
           </div>
           <div className="flex items-center gap-2">
             <input
@@ -129,16 +149,16 @@ export default function PowerSupplyTestForm({ instrument, evaluationId, operator
               step="any"
               value={nominalVoltage}
               onChange={(e) => setNominalVoltage(parseFloat(e.target.value) || 230)}
-              className="w-28 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-right font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-28 bg-white border border-slate-300 rounded-md px-3 py-1.5 text-right font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
-            <span className="text-xs text-slate-400">Volts</span>
+            <span className="text-xs text-slate-600 font-medium">Volts</span>
           </div>
         </div>
 
         {/* Voltage Conditions Table */}
-        <div className="overflow-x-auto rounded-xl border border-slate-800">
+        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
           <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-slate-950 text-slate-400 uppercase font-semibold text-[10px] tracking-wider border-b border-slate-800">
+            <thead className="bg-slate-50 text-slate-700 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200">
               <tr>
                 <th className="p-3">Condition Title</th>
                 <th className="p-3">Voltage (V)</th>
@@ -148,15 +168,15 @@ export default function PowerSupplyTestForm({ instrument, evaluationId, operator
                 <th className="p-3 text-center">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 bg-slate-900/50">
+            <tbody className="divide-y divide-slate-100 bg-white">
               {testConditions.map((c, idx) => (
-                <tr key={idx} className="hover:bg-slate-800/40">
-                  <td className="p-3 font-semibold text-slate-300">
+                <tr key={idx} className="hover:bg-slate-50/80 transition-colors">
+                  <td className="p-3 font-semibold text-slate-800">
                     <input
                       type="text"
                       value={c.condition}
                       onChange={(e) => handleUpdateCondition(idx, 'condition', e.target.value)}
-                      className="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-white text-xs w-36"
+                      className="bg-white border border-slate-300 rounded px-2 py-1 text-slate-900 text-xs w-36 focus:outline-none focus:border-[#003366]"
                     />
                   </td>
                   <td className="p-3">
@@ -165,7 +185,7 @@ export default function PowerSupplyTestForm({ instrument, evaluationId, operator
                       step="any"
                       value={c.voltage}
                       onChange={(e) => handleUpdateCondition(idx, 'voltage', parseFloat(e.target.value) || 0)}
-                      className="w-20 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-white font-mono text-xs"
+                      className="w-20 bg-white border border-slate-300 rounded px-2 py-1 text-slate-900 font-mono text-xs focus:outline-none focus:border-[#003366]"
                     />
                   </td>
                   <td className="p-3">
@@ -174,7 +194,7 @@ export default function PowerSupplyTestForm({ instrument, evaluationId, operator
                       step="any"
                       value={c.load}
                       onChange={(e) => handleUpdateCondition(idx, 'load', parseFloat(e.target.value) || 0)}
-                      className="w-24 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-white font-mono text-xs"
+                      className="w-24 bg-white border border-slate-300 rounded px-2 py-1 text-slate-900 font-mono text-xs focus:outline-none focus:border-[#003366]"
                     />
                   </td>
                   <td className="p-3">
@@ -183,7 +203,7 @@ export default function PowerSupplyTestForm({ instrument, evaluationId, operator
                       step="any"
                       value={c.indication}
                       onChange={(e) => handleUpdateCondition(idx, 'indication', parseFloat(e.target.value) || 0)}
-                      className="w-24 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-white font-mono text-xs"
+                      className="w-24 bg-white border border-slate-300 rounded px-2 py-1 text-slate-900 font-mono text-xs focus:outline-none focus:border-[#003366]"
                     />
                   </td>
                   <td className="p-3">
@@ -192,7 +212,7 @@ export default function PowerSupplyTestForm({ instrument, evaluationId, operator
                       step="any"
                       value={c.deltaL ?? ''}
                       onChange={(e) => handleUpdateCondition(idx, 'deltaL', e.target.value === '' ? null : parseFloat(e.target.value))}
-                      className="w-20 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-white font-mono text-xs"
+                      className="w-20 bg-white border border-slate-300 rounded px-2 py-1 text-slate-900 font-mono text-xs focus:outline-none focus:border-[#003366]"
                       placeholder="0.5e"
                     />
                   </td>
@@ -201,7 +221,7 @@ export default function PowerSupplyTestForm({ instrument, evaluationId, operator
                       type="button"
                       onClick={() => handleRemoveCondition(idx)}
                       disabled={testConditions.length <= 1}
-                      className="p-1 text-slate-500 hover:text-rose-400 disabled:opacity-20"
+                      className="p-1 text-slate-400 hover:text-red-600 disabled:opacity-20 transition-colors"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -215,9 +235,9 @@ export default function PowerSupplyTestForm({ instrument, evaluationId, operator
         <button
           type="button"
           onClick={handleAddCondition}
-          className="inline-flex items-center gap-1.5 text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs text-slate-700 bg-white hover:bg-slate-50 px-3 py-1.5 rounded-md border border-slate-300 shadow-xs transition-colors font-medium"
         >
-          <Plus className="w-3.5 h-3.5 text-indigo-400" />
+          <Plus className="w-3.5 h-3.5 text-[#003366]" />
           <span>Add Voltage Step</span>
         </button>
       </div>

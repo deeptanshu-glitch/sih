@@ -9,10 +9,12 @@ import {
   Scale, 
   ArrowLeft, 
   ShieldCheck,
-  User
+  User,
+  RefreshCw
 } from 'lucide-react';
 import StatusBadge from '../common/StatusBadge';
 import { useAuth } from '../../context/AuthContext';
+import { approveApplication, rejectApplication, requestCorrection } from '../../services/api';
 
 export default function ReviewDecisionScreen({
   application,
@@ -20,14 +22,16 @@ export default function ReviewDecisionScreen({
   onDecision,
   onOpenReport,
 }) {
-  const { currentUser } = useAuth();
+  const { currentUser, currentRole } = useAuth();
   const [remarks, setRemarks] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
 
   if (!application) return null;
 
-  const inst = application.instrument || application;
-  const appId = application.applicationId || application.id || application._id;
+  const inst = application.instrument || application.instrumentId || application;
+  const appId = application.id || application._id || application.applicationId;
   const tests = application.tests || [];
 
   const totalTests = tests.length;
@@ -35,21 +39,56 @@ export default function ReviewDecisionScreen({
   const failedTests = tests.filter((t) => t.verdict === 'FAIL').length;
   const isOverallPass = passedTests > 0 && failedTests === 0;
 
-  const handleSubmitDecision = (decisionType) => {
-    if (!remarks.trim() && decisionType !== 'APPROVED') {
-      alert('Please enter statutory remarks justifying the decision.');
+  const isAuthorizedReviewer = currentRole === 'approving_authority' || currentRole === 'admin';
+
+  const handleSubmitDecision = async (decisionType) => {
+    setErrorMsg('');
+    setSuccessMsg('');
+
+    if (!isAuthorizedReviewer) {
+      setErrorMsg('Unauthorized: Only an authenticated Statutory Approving Authority can endorse this decision.');
       return;
     }
 
+    if (!remarks.trim() && decisionType !== 'APPROVED') {
+      setErrorMsg('Please enter statutory remarks or grounds justifying this decision.');
+      return;
+    }
+
+    const defaultRemarks = remarks || `Statutory Model Approval granted under OIML R-76-1:2006. Signed by ${currentUser?.name || 'Approving Authority'}.`;
+
     setIsSubmitting(true);
-    onDecision({
-      applicationId: appId,
-      decision: decisionType, // 'APPROVED' | 'REJECTED' | 'CORRECTION_REQUIRED'
-      remarks: remarks || `Statutory Model Approval granted under OIML R-76-1:2006. Signed by ${currentUser.name}.`,
-      reviewedBy: currentUser.name,
-      reviewedAt: new Date().toISOString(),
-    });
-    setIsSubmitting(false);
+
+    try {
+      if (decisionType === 'APPROVED') {
+        await approveApplication(appId, defaultRemarks);
+        setSuccessMsg('Application successfully APPROVED and statutory certificate generated.');
+      } else if (decisionType === 'REJECTED') {
+        await rejectApplication(appId, defaultRemarks);
+        setSuccessMsg('Application REJECTED with statutory notes.');
+      } else if (decisionType === 'CORRECTION_REQUIRED') {
+        await requestCorrection(appId, defaultRemarks);
+        setSuccessMsg('Correction notice successfully dispatched to manufacturer.');
+      }
+
+      if (onDecision) {
+        onDecision({
+          applicationId: appId,
+          decision: decisionType,
+          remarks: defaultRemarks,
+          reviewedBy: currentUser?.name,
+          reviewedAt: new Date().toISOString(),
+        });
+      }
+
+      setTimeout(() => {
+        onBack();
+      }, 1200);
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to submit review decision to backend.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -315,9 +354,23 @@ export default function ReviewDecisionScreen({
             6. Review Decision & Statutory Endorsement
           </h3>
           <span className="text-xs text-[#0B3A82] font-semibold">
-            Approving Authority: {currentUser.name}
+            Approving Authority: {currentUser?.name || 'Statutory Approving Authority'}
           </span>
         </div>
+
+        {errorMsg && (
+          <div className="p-3 rounded bg-[#FDEDEC] border border-[#FADBD8] text-[#B3261E] text-xs font-semibold flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        {successMsg && (
+          <div className="p-3 rounded bg-[#EAFBF0] border border-[#A3E9B9] text-[#16803C] text-xs font-semibold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
 
         <div>
           <label className="block text-xs font-semibold text-[#172033] mb-1">
@@ -334,32 +387,44 @@ export default function ReviewDecisionScreen({
 
         {/* Buttons: [Approve Application], [Reject Application], [Request Correction] */}
         <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
-          <button
-            onClick={() => handleSubmitDecision('CORRECTION_REQUIRED')}
-            disabled={isSubmitting}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#FFCC80] bg-[#FFF3E0] hover:bg-[#FFE0B2] text-[#D32F2F] text-xs font-bold transition-all"
-          >
-            <AlertTriangle className="w-3.5 h-3.5" />
-            <span>Request Correction</span>
-          </button>
+          {isAuthorizedReviewer ? (
+            <>
+              <button
+                onClick={() => handleSubmitDecision('CORRECTION_REQUIRED')}
+                disabled={isSubmitting}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#FFCC80] bg-[#FFF3E0] hover:bg-[#FFE0B2] text-[#D32F2F] text-xs font-bold transition-all disabled:opacity-50 cursor-pointer"
+              >
+                <AlertTriangle className="w-3.5 h-3.5" />
+                <span>Request Correction</span>
+              </button>
 
-          <button
-            onClick={() => handleSubmitDecision('REJECTED')}
-            disabled={isSubmitting}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#FADBD8] bg-[#FDEDEC] hover:bg-[#FADBD8] text-[#B3261E] text-xs font-bold transition-all"
-          >
-            <XCircle className="w-3.5 h-3.5" />
-            <span>Reject Application</span>
-          </button>
+              <button
+                onClick={() => handleSubmitDecision('REJECTED')}
+                disabled={isSubmitting}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#FADBD8] bg-[#FDEDEC] hover:bg-[#FADBD8] text-[#B3261E] text-xs font-bold transition-all disabled:opacity-50 cursor-pointer"
+              >
+                <XCircle className="w-3.5 h-3.5" />
+                <span>Reject Application</span>
+              </button>
 
-          <button
-            onClick={() => handleSubmitDecision('APPROVED')}
-            disabled={isSubmitting}
-            className="flex items-center gap-1.5 px-5 py-1.5 rounded bg-[#16803C] hover:bg-[#126630] text-white text-xs font-bold transition-all shadow-xs"
-          >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Approve Application</span>
-          </button>
+              <button
+                onClick={() => handleSubmitDecision('APPROVED')}
+                disabled={isSubmitting}
+                className="flex items-center gap-1.5 px-5 py-1.5 rounded bg-[#16803C] hover:bg-[#126630] text-white text-xs font-bold transition-all shadow-xs disabled:opacity-50 cursor-pointer"
+              >
+                {isSubmitting ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                )}
+                <span>{isSubmitting ? 'Recording Decision...' : 'Approve & Certify'}</span>
+              </button>
+            </>
+          ) : (
+            <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded">
+              Read-only mode: Statutory endorsement is restricted to authorized Approving Authorities.
+            </div>
+          )}
         </div>
       </div>
     </div>

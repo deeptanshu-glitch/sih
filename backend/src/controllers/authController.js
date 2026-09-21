@@ -49,16 +49,34 @@ export async function signup(req, res, next) {
       });
     }
 
-    // Security rule: Public signup cannot self-elevate to admin via raw 'role' field
-    const allowedRoles = ['admin', 'reviewer', 'engineer', 'manufacturer', 'inspector', 'approving_authority', 'applicant'];
-    let userRole = 'engineer';
+    // Strict 4-role support: manufacturer, engineer, reviewer, admin
+    const allowedRoles = ['manufacturer', 'engineer', 'reviewer', 'admin'];
+    let userRole = 'manufacturer';
 
-    if (designation && allowedRoles.includes(designation.toLowerCase().trim())) {
-      userRole = designation.toLowerCase().trim();
-    } else if (role && allowedRoles.includes(role.toLowerCase().trim()) && !designation) {
-      const lowerRole = role.toLowerCase().trim();
-      // Block self-escalation to admin on public signup
-      userRole = lowerRole === 'admin' ? 'engineer' : lowerRole;
+    if (designation) {
+      const des = designation.toLowerCase().trim();
+      if (allowedRoles.includes(des)) {
+        userRole = des;
+      } else if (des === 'applicant') {
+        userRole = 'manufacturer';
+      } else if (des === 'inspector' || des === 'evaluator') {
+        userRole = 'engineer';
+      } else if (des === 'approving_authority' || des === 'authority') {
+        userRole = 'reviewer';
+      }
+    } else if (role) {
+      const r = role.toLowerCase().trim();
+      if (r === 'admin') {
+        userRole = 'engineer'; // Security: block raw role escalation when designation missing
+      } else if (allowedRoles.includes(r)) {
+        userRole = r;
+      } else if (r === 'applicant') {
+        userRole = 'manufacturer';
+      } else if (r === 'inspector' || r === 'evaluator') {
+        userRole = 'engineer';
+      } else if (r === 'approving_authority' || r === 'authority') {
+        userRole = 'reviewer';
+      }
     }
 
     const newUser = new User({

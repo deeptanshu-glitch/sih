@@ -2,7 +2,17 @@ import React, { useState } from 'react';
 import TestFormLayout from '../TestFormLayout';
 import { OIML_TESTS_METADATA } from '../../constants/oimlTests';
 
-export default function ZeroReturnTestForm({ instrument, evaluationId, operator, onSubmitTest, persistedResult }) {
+export default function ZeroReturnTestForm({
+  instrument,
+  evaluationId,
+  operator,
+  onSubmitTest,
+  onCalculate,
+  persistedResult,
+  savedResult,
+  onAutoFill,
+  onClear,
+}) {
   const metadata = OIML_TESTS_METADATA.find((t) => t.id === 'zero_return');
 
   const defaultData = metadata.defaultObservations(instrument);
@@ -12,7 +22,7 @@ export default function ZeroReturnTestForm({ instrument, evaluationId, operator,
   const [entryMode, setEntryMode] = useState('readings'); // 'readings' or 'deviation'
 
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(persistedResult || null);
+  const [result, setResult] = useState(persistedResult || savedResult || null);
   const [validationError, setValidationError] = useState('');
 
   const e = instrument?.verificationScaleInterval || 5;
@@ -24,6 +34,7 @@ export default function ZeroReturnTestForm({ instrument, evaluationId, operator,
     setFinalZero(preset.finalZero);
     setResidualDeviation(preset.residualDeviation);
     setValidationError('');
+    if (onAutoFill) onAutoFill();
   };
 
   const handleReset = () => {
@@ -32,6 +43,7 @@ export default function ZeroReturnTestForm({ instrument, evaluationId, operator,
     setResidualDeviation(0);
     setResult(null);
     setValidationError('');
+    if (onClear) onClear();
   };
 
   const handleSubmit = async () => {
@@ -53,9 +65,15 @@ export default function ZeroReturnTestForm({ instrument, evaluationId, operator,
       payload.finalZero = Number(finalZero);
     }
 
+    const submitFn = onSubmitTest || (onCalculate ? (type, pl) => onCalculate(pl) : null);
+    if (!submitFn || typeof submitFn !== 'function') {
+      setValidationError('Submit handler is not configured.');
+      return;
+    }
+
     setLoading(true);
     try {
-      const res = await onSubmitTest('zero_return', payload);
+      const res = await submitFn('zero_return', payload);
       setResult(res);
     } catch (err) {
       setValidationError(err.message || 'Calculation failed.');
@@ -71,22 +89,24 @@ export default function ZeroReturnTestForm({ instrument, evaluationId, operator,
       onSubmit={handleSubmit}
       onLoadPreset={handleLoadPreset}
       onReset={handleReset}
+      onAutoFill={handleLoadPreset}
+      onClear={handleReset}
       loading={loading}
       result={result}
       validationError={validationError}
     >
       <div className="space-y-4">
-        <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 text-xs text-slate-300">
-          <strong className="text-white block mb-1">Clause 3.9.4.2 Zero Return Rule:</strong>
-          Zero deviation before and immediately upon unloading after creep test shall not exceed <span className="font-mono text-cyan-300 font-bold">0.5 e</span> ({zeroReturnLimit}g).
+        <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-xs text-slate-700">
+          <strong className="text-slate-900 block mb-1">Clause 3.9.4.2 Zero Return Rule:</strong>
+          Zero deviation before and immediately upon unloading after creep test shall not exceed <span className="font-mono text-[#003366] font-bold">0.5 e</span> ({zeroReturnLimit}g).
         </div>
 
-        <div className="flex rounded-lg bg-slate-950 p-1 border border-slate-800 max-w-sm">
+        <div className="flex rounded-lg bg-slate-200 p-1 border border-slate-300 max-w-sm">
           <button
             type="button"
             onClick={() => setEntryMode('readings')}
             className={`flex-1 text-xs py-1.5 rounded-md font-medium transition-colors ${
-              entryMode === 'readings' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-white'
+              entryMode === 'readings' ? 'bg-[#003366] text-white shadow' : 'text-slate-700 hover:text-slate-900'
             }`}
           >
             Initial & Final Zero (I₀, I_f)
@@ -95,7 +115,7 @@ export default function ZeroReturnTestForm({ instrument, evaluationId, operator,
             type="button"
             onClick={() => setEntryMode('deviation')}
             className={`flex-1 text-xs py-1.5 rounded-md font-medium transition-colors ${
-              entryMode === 'deviation' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-white'
+              entryMode === 'deviation' ? 'bg-[#003366] text-white shadow' : 'text-slate-700 hover:text-slate-900'
             }`}
           >
             Direct Deviation (ΔZ)
@@ -103,9 +123,9 @@ export default function ZeroReturnTestForm({ instrument, evaluationId, operator,
         </div>
 
         {entryMode === 'readings' ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-950/40 border border-slate-800 rounded-xl p-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 border border-slate-200 rounded-lg p-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-200 mb-1">
+              <label className="block text-xs font-semibold text-slate-800 mb-1">
                 Initial Zero Indication (I₀ in grams)
               </label>
               <input
@@ -113,11 +133,11 @@ export default function ZeroReturnTestForm({ instrument, evaluationId, operator,
                 step="any"
                 value={initialZero}
                 onChange={(e) => setInitialZero(parseFloat(e.target.value) || 0)}
-                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+                className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-200 mb-1">
+              <label className="block text-xs font-semibold text-slate-800 mb-1">
                 Final Zero Indication After Unload (I_f in grams)
               </label>
               <input
@@ -125,13 +145,13 @@ export default function ZeroReturnTestForm({ instrument, evaluationId, operator,
                 step="any"
                 value={finalZero}
                 onChange={(e) => setFinalZero(parseFloat(e.target.value) || 0)}
-                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+                className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
               />
             </div>
           </div>
         ) : (
-          <div className="bg-slate-950/40 border border-slate-800 rounded-xl p-4">
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+          <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
+            <label className="block text-xs font-semibold text-slate-800 mb-1">
               Residual Zero Deviation (g)
             </label>
             <input
@@ -139,7 +159,7 @@ export default function ZeroReturnTestForm({ instrument, evaluationId, operator,
               step="any"
               value={residualDeviation}
               onChange={(e) => setResidualDeviation(parseFloat(e.target.value) || 0)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
           </div>
         )}

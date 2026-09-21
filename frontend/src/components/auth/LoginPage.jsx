@@ -2,13 +2,15 @@ import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Scale, Lock, Mail, Eye, EyeOff, ShieldCheck, ArrowRight } from 'lucide-react';
 
-export default function LoginPage({ onNavigateToSignup, onSuccess }) {
+export default function LoginPage({ onNavigateToSignup, onSwitchToSignup, onSuccess }) {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  const handleSignupNavigation = onNavigateToSignup || onSwitchToSignup;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -125,7 +127,7 @@ export default function LoginPage({ onNavigateToSignup, onSuccess }) {
               Don't have an authorized user account?{' '}
               <button
                 type="button"
-                onClick={onNavigateToSignup}
+                onClick={handleSignupNavigation}
                 className="font-bold text-[#0B3A82] hover:underline cursor-pointer ml-1"
               >
                 Register New User Account

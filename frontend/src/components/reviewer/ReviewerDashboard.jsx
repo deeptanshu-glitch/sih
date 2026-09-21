@@ -143,6 +143,7 @@ export default function ReviewerDashboard({
       {/* Statutory Review Queue Component */}
       <ReviewQueue
         applications={applications}
+        loading={loading}
         onOpenReviewScreen={onOpenReviewScreen}
         onOpenReport={onOpenReport}
         onOpenDetailsModal={onOpenDetailsModal}

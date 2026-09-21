@@ -25,12 +25,49 @@ export function AuthProvider({ children }) {
     }
     return null;
   });
-  const [previewRole, setPreviewRole] = useState(() => localStorage.getItem('nawi_preview_role') || null);
+  const [loading, setLoading] = useState(true);
+
+  // Validate token against backend /api/auth/me on initial load
+  useEffect(() => {
+    async function validateSession() {
+      const storedToken = localStorage.getItem('nawi_jwt_token');
+      if (!storedToken) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/auth/me', {
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${storedToken}`,
+          },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && data.user) {
+            setUser(data.user);
+            localStorage.setItem('nawi_user_data', JSON.stringify(data.user));
+          }
+        } else if (res.status === 401) {
+          // Token expired or invalid
+          setToken(null);
+          setUser(null);
+          localStorage.removeItem('nawi_jwt_token');
+          localStorage.removeItem('nawi_user_data');
+        }
+      } catch (err) {
+        console.warn('Session verification fallback (offline or network error):', err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    validateSession();
+  }, []);
 
   const isAuthenticated = !!token && !!user;
-
-  const actualRole = user?.role ? normalizeRole(user.role) : 'guest';
-  const currentRole = previewRole || actualRole;
+  const currentRole = user?.role ? normalizeRole(user.role) : 'guest';
 
   const currentUser = user
     ? {
@@ -55,12 +92,6 @@ export function AuthProvider({ children }) {
       }
     : null;
 
-  const switchRole = (newRole) => {
-    const normalized = normalizeRole(newRole);
-    setPreviewRole(normalized);
-    localStorage.setItem('nawi_preview_role', normalized);
-  };
-
   const login = async (email, password) => {
     let response;
     try {
@@ -70,7 +101,7 @@ export function AuthProvider({ children }) {
         body: JSON.stringify({ email, password }),
       });
     } catch (err) {
-      throw new Error('Unable to connect to backend server. Ensure backend is running.');
+      throw new Error('Unable to connect to backend server. Ensure backend is running on port 5000.');
     }
 
     const data = await response.json();
@@ -81,8 +112,6 @@ export function AuthProvider({ children }) {
     const { token: jwtToken, user: userData } = data;
     setToken(jwtToken);
     setUser(userData);
-    setPreviewRole(null);
-    localStorage.removeItem('nawi_preview_role');
 
     localStorage.setItem('nawi_jwt_token', jwtToken);
     localStorage.setItem('nawi_user_data', JSON.stringify(userData));
@@ -99,7 +128,7 @@ export function AuthProvider({ children }) {
         body: JSON.stringify(formData),
       });
     } catch (err) {
-      throw new Error('Unable to connect to backend server. Ensure backend is running.');
+      throw new Error('Unable to connect to backend server. Ensure backend is running on port 5000.');
     }
 
     const data = await response.json();
@@ -110,8 +139,6 @@ export function AuthProvider({ children }) {
     const { token: jwtToken, user: userData } = data;
     setToken(jwtToken);
     setUser(userData);
-    setPreviewRole(null);
-    localStorage.removeItem('nawi_preview_role');
 
     localStorage.setItem('nawi_jwt_token', jwtToken);
     localStorage.setItem('nawi_user_data', JSON.stringify(userData));
@@ -122,7 +149,6 @@ export function AuthProvider({ children }) {
   const logout = () => {
     setToken(null);
     setUser(null);
-    setPreviewRole(null);
     localStorage.removeItem('nawi_jwt_token');
     localStorage.removeItem('nawi_user_data');
     localStorage.removeItem('nawi_preview_role');
@@ -136,10 +162,10 @@ export function AuthProvider({ children }) {
         isAuthenticated,
         currentRole,
         currentUser,
+        loading,
         login,
         signup,
         logout,
-        switchRole,
       }}
     >
       {children}
@@ -154,3 +180,4 @@ export function useAuth() {
   }
   return context;
 }
+

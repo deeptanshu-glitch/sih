@@ -233,10 +233,23 @@ export default function ApplicantDashboard({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {applications.length === 0 ? (
+                {loading ? (
                   <tr>
-                    <td colSpan="5" className="text-center py-8 text-slate-500">
-                      No applications submitted yet. Click "Apply for NAWI Model Approval" to start.
+                    <td colSpan="5" className="text-center py-12 text-slate-600">
+                      <div className="inline-flex items-center justify-center p-2.5 rounded-full bg-blue-50 text-[#003366] mb-2 animate-spin">
+                        <Building2 className="w-5 h-5" />
+                      </div>
+                      <p className="font-bold text-xs text-slate-800">Loading manufacturer applications...</p>
+                      <p className="text-[11px] text-slate-400">Fetching records from MongoDB</p>
+                    </td>
+                  </tr>
+                ) : applications.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" className="text-center py-10 text-slate-600">
+                      <p className="font-bold text-slate-800 text-sm">No records found in the database</p>
+                      <p className="text-xs text-slate-400 mt-1">
+                        No applications submitted yet. Click "Apply for NAWI Model Approval" to start.
+                      </p>
                     </td>
                   </tr>
                 ) : (

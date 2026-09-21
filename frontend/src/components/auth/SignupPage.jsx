@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Scale, User, Mail, Lock, Eye, EyeOff, ShieldCheck, UserPlus, ArrowLeft, Shield } from 'lucide-react';
 
-export default function SignupPage({ onNavigateToLogin, onSuccess }) {
+export default function SignupPage({ onNavigateToLogin, onSwitchToLogin, onSuccess }) {
   const { signup } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -13,6 +13,8 @@ export default function SignupPage({ onNavigateToLogin, onSuccess }) {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  const handleLoginNavigation = onNavigateToLogin || onSwitchToLogin;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -75,7 +77,7 @@ export default function SignupPage({ onNavigateToLogin, onSuccess }) {
             </h3>
             <button
               type="button"
-              onClick={onNavigateToLogin}
+              onClick={handleLoginNavigation}
               className="text-xs text-[#0B3A82] font-semibold flex items-center gap-1 hover:underline cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
@@ -143,9 +145,10 @@ export default function SignupPage({ onNavigateToLogin, onSuccess }) {
                   onChange={(e) => setDesignation(e.target.value)}
                   className="block w-full px-3 py-1.5 border border-[#D9E0EA] rounded bg-[#F5F7FA] text-xs text-[#172033] font-semibold focus:outline-hidden focus:border-[#0B3A82] focus:bg-white cursor-pointer"
                 >
-                  <option value="engineer">engineer (Metrological Test Officer)</option>
-                  <option value="reviewer">reviewer (Approving Authority)</option>
-                  <option value="admin">admin (System Administrator)</option>
+                  <option value="manufacturer">Applicant / Manufacturer (manufacturer)</option>
+                  <option value="engineer">Testing Engineer (engineer)</option>
+                  <option value="reviewer">Reviewer / Officer (reviewer)</option>
+                  <option value="admin">Lab Administrator / Admin (admin)</option>
                 </select>
               </div>
             </div>

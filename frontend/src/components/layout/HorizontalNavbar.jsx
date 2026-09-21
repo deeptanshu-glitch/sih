@@ -34,7 +34,7 @@ export default function HorizontalNavbar({
   isMobileNavOpen,
   setIsMobileNavOpen
 }) {
-  const { currentRole, currentUser, logout, switchRole } = useAuth();
+  const { currentRole, currentUser, logout } = useAuth();
   const [openDropdown, setOpenDropdown] = useState(null);
   const [isRoleProfileOpen, setIsRoleProfileOpen] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState('en');
@@ -55,12 +55,6 @@ export default function HorizontalNavbar({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const roles = [
-    { id: 'admin', label: 'Lab Administrator', desc: 'Full System & User Directory', icon: ShieldCheck },
-    { id: 'manufacturer', label: 'Manufacturer / Applicant', desc: 'Instruments & Application Submissions', icon: Building2 },
-    { id: 'inspector', label: 'Testing Inspector', desc: 'OIML Verification Bench & Test Suite', icon: Scale },
-    { id: 'approving_authority', label: 'Approving Authority', desc: 'Statutory Review & Certificate Issuance', icon: FileCheck2 },
-  ];
 
   // Role-based Navigation Configuration
   const getNavLinks = (role) => {
@@ -233,62 +227,43 @@ export default function HorizontalNavbar({
               </select>
             </div>
 
-            {/* Distinct Sign In / Role & Profile Button with Right-Arrow Login Icon */}
+            {/* Distinct Verified Profile Button */}
             <div className="relative">
               <button
                 onClick={() => setIsRoleProfileOpen(!isRoleProfileOpen)}
                 className="flex items-center gap-2 px-3 py-1 bg-white hover:bg-slate-100 text-[#003366] rounded font-bold text-xs shadow-xs border border-slate-200 transition-all cursor-pointer"
-                title="Active Profile & Role Switcher"
+                title="Verified User Profile"
               >
-                <div className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></div>
+                <div className="w-2 h-2 rounded-full bg-emerald-600"></div>
                 <span className="hidden lg:inline capitalize">{currentRole.replace('_', ' ')}</span>
                 <span className="lg:hidden">Profile</span>
                 <ArrowRight className="w-3.5 h-3.5 text-[#003366]" />
               </button>
 
-              {/* Role Switcher & Profile Dropdown */}
+              {/* Verified Profile Dropdown */}
               {isRoleProfileOpen && (
                 <div className="absolute right-0 mt-2 w-72 rounded-md border border-slate-300 bg-white text-slate-800 shadow-2xl z-50 p-2 text-xs">
-                  <div className="px-2.5 py-2 border-b border-slate-200 bg-slate-50 rounded-t">
-                    <p className="font-bold text-[#003366]">{currentUser?.name || 'Authorized Officer'}</p>
+                  <div className="px-3 py-2.5 border-b border-slate-200 bg-slate-50 rounded-t">
+                    <p className="font-bold text-[#003366] text-sm">{currentUser?.name || 'Authorized Officer'}</p>
                     <p className="text-[11px] text-slate-500 truncate">{currentUser?.email || 'officer@doca.gov.in'}</p>
-                    <p className="text-[10px] text-emerald-700 font-semibold mt-0.5 uppercase tracking-wide">
-                      Role: {currentRole.replace('_', ' ')}
-                    </p>
-                  </div>
-
-                  <div className="p-1.5">
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 px-1">
-                      Switch Role View
-                    </p>
-                    <div className="space-y-1">
-                      {roles.map((r) => {
-                        const Icon = r.icon;
-                        const isActive = currentRole === r.id;
-                        return (
-                          <button
-                            key={r.id}
-                            onClick={() => {
-                              switchRole(r.id);
-                              setIsRoleProfileOpen(false);
-                            }}
-                            className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded text-left transition-colors cursor-pointer ${
-                              isActive
-                                ? 'bg-[#003366] text-white font-bold'
-                                : 'hover:bg-slate-100 text-slate-700'
-                            }`}
-                          >
-                            <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-amber-300' : 'text-[#003366]'}`} />
-                            <div className="flex-1 min-w-0">
-                              <p className="text-xs truncate">{r.label}</p>
-                            </div>
-                          </button>
-                        );
-                      })}
+                    <div className="mt-1.5 flex items-center gap-1.5">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 uppercase tracking-wide">
+                        Verified {currentRole.replace('_', ' ')}
+                      </span>
                     </div>
                   </div>
 
-                  <div className="border-t border-slate-200 pt-1.5 px-1">
+                  <div className="p-2.5 space-y-1.5 text-slate-600 bg-white">
+                    {currentUser?.organization && (
+                      <p className="text-[11px]"><strong className="text-slate-700">Org:</strong> {currentUser.organization}</p>
+                    )}
+                    {currentUser?.designation && (
+                      <p className="text-[11px]"><strong className="text-slate-700">Designation:</strong> {currentUser.designation}</p>
+                    )}
+                    <p className="text-[10px] text-slate-400">Authenticated via MongoDB & JWT Session</p>
+                  </div>
+
+                  <div className="border-t border-slate-200 pt-2 px-1">
                     <button
                       onClick={() => {
                         setIsRoleProfileOpen(false);

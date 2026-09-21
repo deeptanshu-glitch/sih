@@ -246,15 +246,23 @@ export default function InstrumentRegistry({ isManufacturerOnly = false }) {
             <tbody className="divide-y divide-slate-200">
               {loading ? (
                 <tr>
-                  <td colSpan="6" className="text-center py-8 text-slate-500">
-                    <RefreshCw className="w-5 h-5 animate-spin mx-auto text-[#003366] mb-2" />
-                    Loading instrument specifications...
+                  <td colSpan="6" className="text-center py-12 text-slate-600">
+                    <div className="inline-flex items-center justify-center p-2.5 rounded-full bg-blue-50 text-[#003366] mb-2 animate-spin">
+                      <Scale className="w-5 h-5" />
+                    </div>
+                    <p className="font-bold text-xs text-slate-800">Loading instrument specifications from MongoDB...</p>
+                    <p className="text-[11px] text-slate-400">Fetching technical parameters</p>
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan="6" className="text-center py-8 text-slate-500">
-                    No matching instruments found in database.
+                  <td colSpan="6" className="text-center py-10 text-slate-600">
+                    <p className="font-bold text-slate-800 text-sm">No records found in the database</p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      {isManufacturerOnly
+                        ? 'No instruments registered under your manufacturer profile yet. Click "Register Instrument Spec" to add one.'
+                        : 'No instrument specifications match your search or accuracy class filter in the database.'}
+                    </p>
                   </td>
                 </tr>
               ) : (

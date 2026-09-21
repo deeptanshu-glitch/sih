@@ -8,6 +8,7 @@ import {
   deleteEvaluation,
   submitApplication,
   assignInspector,
+  claimEvaluation,
   getComplianceStatus,
   completeEvaluation,
   approveApplication,
@@ -43,6 +44,22 @@ router.use(authenticate);
 // 1. Workflow State Transition Routes
 router.post('/:id/submit', authorize('manufacturer', 'applicant', 'admin'), submitApplication);
 router.post('/:id/assign', authorize('admin'), assignInspector);
+
+router.route('/:id/claim')
+  .post(authorize('inspector', 'engineer', 'admin'), claimEvaluation)
+  .put(authorize('inspector', 'engineer', 'admin'), claimEvaluation)
+  .patch(authorize('inspector', 'engineer', 'admin'), claimEvaluation);
+
+router.route('/claim/:id')
+  .post(authorize('inspector', 'engineer', 'admin'), claimEvaluation)
+  .put(authorize('inspector', 'engineer', 'admin'), claimEvaluation)
+  .patch(authorize('inspector', 'engineer', 'admin'), claimEvaluation);
+
+router.route('/claim')
+  .post(authorize('inspector', 'engineer', 'admin'), claimEvaluation)
+  .put(authorize('inspector', 'engineer', 'admin'), claimEvaluation)
+  .patch(authorize('inspector', 'engineer', 'admin'), claimEvaluation);
+
 router.get('/:id/compliance', getComplianceStatus);
 router.post('/:id/complete', authorize('inspector', 'engineer', 'admin'), completeEvaluation);
 router.post('/:id/approve', authorize('approving_authority', 'reviewer', 'admin'), approveApplication);

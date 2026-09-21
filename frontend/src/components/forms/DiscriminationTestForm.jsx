@@ -2,7 +2,17 @@ import React, { useState } from 'react';
 import TestFormLayout from '../TestFormLayout';
 import { OIML_TESTS_METADATA } from '../../constants/oimlTests';
 
-export default function DiscriminationTestForm({ instrument, evaluationId, operator, onSubmitTest, persistedResult }) {
+export default function DiscriminationTestForm({
+  instrument,
+  evaluationId,
+  operator,
+  onSubmitTest,
+  onCalculate,
+  persistedResult,
+  savedResult,
+  onAutoFill,
+  onClear,
+}) {
   const metadata = OIML_TESTS_METADATA.find((t) => t.id === 'discrimination');
 
   const defaultData = metadata.defaultObservations(instrument);
@@ -12,7 +22,7 @@ export default function DiscriminationTestForm({ instrument, evaluationId, opera
   const [finalIndication, setFinalIndication] = useState(defaultData.finalIndication);
 
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(persistedResult || null);
+  const [result, setResult] = useState(persistedResult || savedResult || null);
   const [validationError, setValidationError] = useState('');
 
   const d = instrument?.scaleInterval || 5;
@@ -25,6 +35,7 @@ export default function DiscriminationTestForm({ instrument, evaluationId, opera
     setExtraLoad(preset.extraLoad);
     setFinalIndication(preset.finalIndication);
     setValidationError('');
+    if (onAutoFill) onAutoFill();
   };
 
   const handleReset = () => {
@@ -35,6 +46,7 @@ export default function DiscriminationTestForm({ instrument, evaluationId, opera
     setFinalIndication(half + d);
     setResult(null);
     setValidationError('');
+    if (onClear) onClear();
   };
 
   const handleSubmit = async () => {
@@ -70,8 +82,11 @@ export default function DiscriminationTestForm({ instrument, evaluationId, opera
         finalIndication: Number(finalIndication),
       };
 
-      const res = await onSubmitTest('discrimination', payload);
-      setResult(res);
+      const submitFn = onSubmitTest || (onCalculate ? (type, pl) => onCalculate(pl) : null);
+      if (typeof submitFn === 'function') {
+        const res = await submitFn('discrimination', payload);
+        setResult(res);
+      }
     } catch (err) {
       setValidationError(err.message || 'Calculation failed.');
     } finally {
@@ -88,19 +103,21 @@ export default function DiscriminationTestForm({ instrument, evaluationId, opera
       onSubmit={handleSubmit}
       onLoadPreset={handleLoadPreset}
       onReset={handleReset}
+      onAutoFill={handleLoadPreset}
+      onClear={handleReset}
       loading={loading}
       result={result}
       validationError={validationError}
     >
       <div className="space-y-4">
-        <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 text-xs text-slate-300">
-          <strong className="text-white block mb-1">Clause 3.8.2.2 Rule (Digital Instruments):</strong>
-          An extra load of <span className="font-mono text-cyan-300 font-bold">1.4 d</span> ({Math.round(1.4 * d * 100) / 100}g) smoothly placed on the load receptor shall increase the initial indication by at least <span className="font-mono text-cyan-300 font-bold">1.0 d</span> ({d}g).
+        <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-xs text-slate-700">
+          <strong className="text-slate-900 block mb-1">Clause 3.8.2.2 Rule (Digital Instruments):</strong>
+          An extra load of <span className="font-mono text-[#003366] font-bold">1.4 d</span> ({Math.round(1.4 * d * 100) / 100}g) smoothly placed on the load receptor shall increase the initial indication by at least <span className="font-mono text-[#003366] font-bold">1.0 d</span> ({d}g).
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 bg-slate-950/40 border border-slate-800 rounded-xl p-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 bg-slate-50 border border-slate-200 rounded-lg p-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+            <label className="block text-xs font-semibold text-slate-800 mb-1">
               Base Test Load (L)
             </label>
             <input
@@ -108,12 +125,12 @@ export default function DiscriminationTestForm({ instrument, evaluationId, opera
               step="any"
               value={load}
               onChange={(e) => setLoad(parseFloat(e.target.value) || 0)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+            <label className="block text-xs font-semibold text-slate-800 mb-1">
               Initial Indication (I₁)
             </label>
             <input
@@ -121,12 +138,12 @@ export default function DiscriminationTestForm({ instrument, evaluationId, opera
               step="any"
               value={initialIndication}
               onChange={(e) => setInitialIndication(parseFloat(e.target.value) || 0)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+            <label className="block text-xs font-semibold text-slate-800 mb-1">
               Extra Load (ΔL = 1.4d)
             </label>
             <input
@@ -134,12 +151,12 @@ export default function DiscriminationTestForm({ instrument, evaluationId, opera
               step="any"
               value={extraLoad}
               onChange={(e) => setExtraLoad(parseFloat(e.target.value) || 0)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+            <label className="block text-xs font-semibold text-slate-800 mb-1">
               Final Indication (I₂)
             </label>
             <input
@@ -147,15 +164,15 @@ export default function DiscriminationTestForm({ instrument, evaluationId, opera
               step="any"
               value={finalIndication}
               onChange={(e) => setFinalIndication(parseFloat(e.target.value) || 0)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
           </div>
         </div>
 
         {/* Live Delta preview */}
-        <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 flex items-center justify-between text-xs">
-          <span className="text-slate-400">Observed Indication Increment (ΔI = I₂ - I₁):</span>
-          <span className="font-mono text-base font-bold text-cyan-300">{deltaI} g</span>
+        <div className="bg-white border border-slate-200 rounded-lg p-3.5 flex items-center justify-between text-xs shadow-xs">
+          <span className="text-slate-600 font-medium">Observed Indication Increment (ΔI = I₂ - I₁):</span>
+          <span className="font-mono text-base font-bold text-[#003366]">{deltaI} g</span>
         </div>
       </div>
     </TestFormLayout>

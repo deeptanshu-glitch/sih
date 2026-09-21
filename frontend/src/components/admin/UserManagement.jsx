@@ -274,15 +274,19 @@ export default function UserManagement() {
             <tbody className="divide-y divide-slate-200">
               {loading ? (
                 <tr>
-                  <td colSpan="5" className="text-center py-8 text-slate-500">
-                    <RefreshCw className="w-5 h-5 animate-spin mx-auto text-[#003366] mb-2" />
-                    Loading user records from MongoDB...
+                  <td colSpan="5" className="text-center py-12 text-slate-600">
+                    <div className="inline-flex items-center justify-center p-2.5 rounded-full bg-blue-50 text-[#003366] mb-2 animate-spin">
+                      <Users className="w-5 h-5" />
+                    </div>
+                    <p className="font-bold text-xs text-slate-800">Loading user directory from MongoDB...</p>
+                    <p className="text-[11px] text-slate-400">Fetching authenticated accounts</p>
                   </td>
                 </tr>
               ) : users.length === 0 ? (
                 <tr>
-                  <td colSpan="5" className="text-center py-8 text-slate-500">
-                    No matching user records found.
+                  <td colSpan="5" className="text-center py-10 text-slate-600">
+                    <p className="font-bold text-slate-800 text-sm">No records found in the database</p>
+                    <p className="text-xs text-slate-400 mt-1">No user accounts found matching the current search and role criteria.</p>
                   </td>
                 </tr>
               ) : (

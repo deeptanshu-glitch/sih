@@ -57,18 +57,18 @@ export default function OverallVerdictSummary({
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12">
       {/* 1. Overall Header Card */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-5">
+      <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-950/60 border border-emerald-800/40 text-emerald-300 text-xs font-semibold mb-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-[#003366] text-xs font-semibold mb-2">
               <Award className="w-3.5 h-3.5" />
               <span>Step 4: Overall Evaluation Verdict</span>
             </div>
-            <h2 className="text-2xl font-bold text-white tracking-tight">
+            <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
               NAWI OIML R-76 Evaluation Compliance Summary
             </h2>
-            <p className="text-xs sm:text-sm text-slate-400 mt-1">
-              Instrument: <strong className="text-slate-200">{evaluationSession?.instrument?.modelName}</strong> • Class {evaluationSession?.instrument?.accuracyClass} • Context: {evaluationSession?.evaluationType?.replace(/_/g, ' ').toUpperCase()}
+            <p className="text-xs sm:text-sm text-slate-600 mt-1">
+              Instrument: <strong className="text-slate-800">{evaluationSession?.instrument?.modelName}</strong> • Class {evaluationSession?.instrument?.accuracyClass} • Context: {evaluationSession?.evaluationType?.replace(/_/g, ' ').toUpperCase()}
             </p>
           </div>
 
@@ -76,39 +76,39 @@ export default function OverallVerdictSummary({
             type="button"
             onClick={loadVerdict}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-xl border border-slate-700 transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs text-slate-700 bg-white hover:bg-slate-50 px-3 py-2 rounded-lg border border-slate-300 shadow-xs transition-colors font-medium"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-[#003366] ${loading ? 'animate-spin' : ''}`} />
             <span>Re-evaluate Status</span>
           </button>
         </div>
 
         {/* 2. Top Stats Counter Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-4 text-center">
-            <span className="text-xs text-slate-400 block font-medium">Total Applicable Tests</span>
-            <span className="text-2xl font-mono font-bold text-white mt-1 block">
+          <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-center">
+            <span className="text-xs text-slate-600 block font-medium">Total Applicable Tests</span>
+            <span className="text-2xl font-mono font-bold text-slate-900 mt-1 block">
               {applicableTests.length}
             </span>
           </div>
 
-          <div className="bg-emerald-950/30 border border-emerald-800/50 rounded-xl p-4 text-center">
-            <span className="text-xs text-emerald-300/80 block font-medium">Passed Tests</span>
-            <span className="text-2xl font-mono font-bold text-emerald-400 mt-1 block">
+          <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 text-center">
+            <span className="text-xs text-emerald-800 block font-medium">Passed Tests</span>
+            <span className="text-2xl font-mono font-bold text-emerald-700 mt-1 block">
               {passedCount}
             </span>
           </div>
 
-          <div className="bg-rose-950/30 border border-rose-800/50 rounded-xl p-4 text-center">
-            <span className="text-xs text-rose-300/80 block font-medium">Failed Tests</span>
-            <span className="text-2xl font-mono font-bold text-rose-400 mt-1 block">
+          <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-center">
+            <span className="text-xs text-red-800 block font-medium">Failed Tests</span>
+            <span className="text-2xl font-mono font-bold text-red-700 mt-1 block">
               {failedCount}
             </span>
           </div>
 
-          <div className="bg-amber-950/30 border border-amber-800/50 rounded-xl p-4 text-center">
-            <span className="text-xs text-amber-300/80 block font-medium">Pending / Incomplete</span>
-            <span className="text-2xl font-mono font-bold text-amber-400 mt-1 block">
+          <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-center">
+            <span className="text-xs text-amber-800 block font-medium">Pending / Incomplete</span>
+            <span className="text-2xl font-mono font-bold text-amber-700 mt-1 block">
               {missingCount}
             </span>
           </div>
@@ -116,45 +116,45 @@ export default function OverallVerdictSummary({
 
         {/* 3. Overall Verdict Banner */}
         <div
-          className={`border rounded-2xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4 ${
+          className={`border rounded-xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4 ${
             overall === 'PASS'
-              ? 'bg-emerald-950/40 border-emerald-600 shadow-xl shadow-emerald-950/50'
+              ? 'bg-emerald-50 border-emerald-300 shadow-xs'
               : overall === 'FAIL'
-              ? 'bg-rose-950/40 border-rose-600 shadow-xl shadow-rose-950/50'
-              : 'bg-amber-950/40 border-amber-600 shadow-xl shadow-amber-950/50'
+              ? 'bg-red-50 border-red-300 shadow-xs'
+              : 'bg-amber-50 border-amber-300 shadow-xs'
           }`}
         >
           <div className="flex items-center gap-4 text-center sm:text-left">
             {overall === 'PASS' ? (
-              <div className="w-14 h-14 rounded-full bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center text-emerald-400 flex-shrink-0">
+              <div className="w-14 h-14 rounded-full bg-emerald-100 border-2 border-emerald-400 flex items-center justify-center text-emerald-600 flex-shrink-0">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
             ) : overall === 'FAIL' ? (
-              <div className="w-14 h-14 rounded-full bg-rose-500/20 border-2 border-rose-400 flex items-center justify-center text-rose-400 flex-shrink-0">
+              <div className="w-14 h-14 rounded-full bg-red-100 border-2 border-red-400 flex items-center justify-center text-red-600 flex-shrink-0">
                 <XCircle className="w-8 h-8" />
               </div>
             ) : (
-              <div className="w-14 h-14 rounded-full bg-amber-500/20 border-2 border-amber-400 flex items-center justify-center text-amber-400 flex-shrink-0">
+              <div className="w-14 h-14 rounded-full bg-amber-100 border-2 border-amber-400 flex items-center justify-center text-amber-600 flex-shrink-0">
                 <AlertCircle className="w-8 h-8" />
               </div>
             )}
 
             <div>
-              <span className="text-xs uppercase font-bold tracking-wider text-slate-300 block">
+              <span className="text-xs uppercase font-bold tracking-wider text-slate-700 block">
                 Official Evaluation Overall Verdict
               </span>
               <div
                 className={`text-3xl font-black tracking-tight ${
                   overall === 'PASS'
-                    ? 'text-emerald-400'
+                    ? 'text-emerald-700'
                     : overall === 'FAIL'
-                    ? 'text-rose-400'
-                    : 'text-amber-400'
+                    ? 'text-red-700'
+                    : 'text-amber-700'
                 }`}
               >
                 {overall}
               </div>
-              <p className="text-xs text-slate-300 mt-0.5">
+              <p className="text-xs text-slate-600 mt-0.5">
                 {overall === 'PASS'
                   ? 'All required OIML R 76-1 tests have been executed and satisfy permissible error limits.'
                   : overall === 'FAIL'
@@ -168,7 +168,7 @@ export default function OverallVerdictSummary({
           <button
             type="button"
             onClick={onProceedToReport}
-            className="inline-flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm px-6 py-3.5 rounded-xl shadow-lg shadow-emerald-600/30 transition-all duration-200 flex-shrink-0"
+            className="inline-flex items-center gap-2 bg-[#003366] hover:bg-[#002244] text-white font-bold text-sm px-6 py-3.5 rounded-lg shadow transition-all duration-200 flex-shrink-0"
           >
             <span>Proceed to Generate Report</span>
             <ArrowRight className="w-4 h-4" />
@@ -177,15 +177,15 @@ export default function OverallVerdictSummary({
       </div>
 
       {/* 4. Complete Test-by-Test Matrix Table */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
-        <h3 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-cyan-400" />
+      <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-4">
+        <h3 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
+          <ShieldCheck className="w-4 h-4 text-[#003366]" />
           Standardized Test Evaluation Matrix
         </h3>
 
-        <div className="overflow-x-auto rounded-xl border border-slate-800">
+        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
           <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-slate-950 text-slate-400 uppercase font-semibold text-[10px] tracking-wider border-b border-slate-800">
+            <thead className="bg-slate-50 text-slate-700 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200">
               <tr>
                 <th className="p-3">#</th>
                 <th className="p-3">Test Procedure</th>
@@ -196,49 +196,49 @@ export default function OverallVerdictSummary({
                 <th className="p-3 text-center">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 bg-slate-900/50">
+            <tbody className="divide-y divide-slate-100 bg-white">
               {OIML_TESTS_METADATA.map((meta) => {
                 const isApplicable = applicability?.tests?.find((t) => t.testType === meta.id)?.applicable ?? true;
                 const result = testResults[meta.id];
 
                 return (
-                  <tr key={meta.id} className="hover:bg-slate-800/40">
+                  <tr key={meta.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="p-3 font-mono text-slate-500">#{meta.number}</td>
-                    <td className="p-3 font-medium text-slate-200">
+                    <td className="p-3 font-medium text-slate-800">
                       {meta.name}
                     </td>
-                    <td className="p-3 font-mono text-slate-400 text-[11px]">
+                    <td className="p-3 font-mono text-slate-600 text-[11px]">
                       {meta.clause}
                     </td>
                     <td className="p-3 text-center">
                       {isApplicable ? (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-950/80 text-indigo-300 border border-indigo-800/50">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-50 text-blue-800 border border-blue-200">
                           Applicable
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded text-[10px] text-slate-500 bg-slate-800/40 border border-slate-800">
+                        <span className="px-2 py-0.5 rounded text-[10px] text-slate-500 bg-slate-100 border border-slate-200">
                           Waived
                         </span>
                       )}
                     </td>
                     <td className="p-3 text-center">
                       {!isApplicable ? (
-                        <span className="text-slate-500 font-mono">-</span>
+                        <span className="text-slate-400 font-mono">-</span>
                       ) : result?.verdict === 'PASS' ? (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-800">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-300">
                           PASS
                         </span>
                       ) : result?.verdict === 'FAIL' ? (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-950 text-rose-300 border border-rose-800">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-50 text-red-800 border border-red-300">
                           FAIL
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded text-[10px] text-slate-400 bg-slate-800 border border-slate-700">
+                        <span className="px-2 py-0.5 rounded text-[10px] text-slate-700 bg-slate-100 border border-slate-300">
                           Pending
                         </span>
                       )}
                     </td>
-                    <td className="p-3 text-slate-300 text-[11px] max-w-xs truncate">
+                    <td className="p-3 text-slate-600 text-[11px] max-w-xs truncate">
                       {result?.explanation || (!isApplicable ? 'Test waived for this verification context' : 'Awaiting data recording')}
                     </td>
                     <td className="p-3 text-center">
@@ -246,7 +246,7 @@ export default function OverallVerdictSummary({
                         <button
                           type="button"
                           onClick={() => onSelectTest(meta.id)}
-                          className="text-xs text-cyan-400 hover:text-cyan-300 font-medium underline"
+                          className="text-xs text-[#003366] hover:underline font-semibold"
                         >
                           {result ? 'Edit' : 'Enter Data'}
                         </button>

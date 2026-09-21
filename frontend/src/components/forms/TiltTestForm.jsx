@@ -2,7 +2,17 @@ import React, { useState } from 'react';
 import TestFormLayout from '../TestFormLayout';
 import { OIML_TESTS_METADATA } from '../../constants/oimlTests';
 
-export default function TiltTestForm({ instrument, evaluationId, operator, onSubmitTest, persistedResult }) {
+export default function TiltTestForm({
+  instrument,
+  evaluationId,
+  operator,
+  onSubmitTest,
+  onCalculate,
+  persistedResult,
+  savedResult,
+  onAutoFill,
+  onClear,
+}) {
   const metadata = OIML_TESTS_METADATA.find((t) => t.id === 'tilt');
 
   const defaultData = metadata.defaultObservations(instrument);
@@ -14,7 +24,7 @@ export default function TiltTestForm({ instrument, evaluationId, operator, onSub
   const [indicationTilted, setIndicationTilted] = useState(defaultData.indicationTilted);
 
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(persistedResult || null);
+  const [result, setResult] = useState(persistedResult || savedResult || null);
   const [validationError, setValidationError] = useState('');
 
   const e = instrument?.verificationScaleInterval || 5;
@@ -28,6 +38,7 @@ export default function TiltTestForm({ instrument, evaluationId, operator, onSub
     setIndicationLevel(preset.indicationLevel);
     setIndicationTilted(preset.indicationTilted);
     setValidationError('');
+    if (onAutoFill) onAutoFill();
   };
 
   const handleReset = () => {
@@ -40,6 +51,7 @@ export default function TiltTestForm({ instrument, evaluationId, operator, onSub
     setIndicationTilted(half);
     setResult(null);
     setValidationError('');
+    if (onClear) onClear();
   };
 
   const handleSubmit = async () => {
@@ -47,6 +59,12 @@ export default function TiltTestForm({ instrument, evaluationId, operator, onSub
 
     if (zeroIndicationTilted === undefined || isNaN(zeroIndicationTilted)) {
       setValidationError('Please enter zero indication in tilted state.');
+      return;
+    }
+
+    const submitFn = onSubmitTest || (onCalculate ? (type, pl) => onCalculate(pl) : null);
+    if (!submitFn || typeof submitFn !== 'function') {
+      setValidationError('Submit handler is not configured.');
       return;
     }
 
@@ -61,7 +79,7 @@ export default function TiltTestForm({ instrument, evaluationId, operator, onSub
         indicationTilted: indicationTilted !== undefined && indicationTilted !== null ? Number(indicationTilted) : null,
       };
 
-      const res = await onSubmitTest('tilt', payload);
+      const res = await submitFn('tilt', payload);
       setResult(res);
     } catch (err) {
       setValidationError(err.message || 'Calculation failed.');
@@ -79,25 +97,27 @@ export default function TiltTestForm({ instrument, evaluationId, operator, onSub
       onSubmit={handleSubmit}
       onLoadPreset={handleLoadPreset}
       onReset={handleReset}
+      onAutoFill={handleLoadPreset}
+      onClear={handleReset}
       loading={loading}
       result={result}
       validationError={validationError}
     >
       <div className="space-y-4">
-        <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 text-xs text-slate-300">
-          <strong className="text-white block mb-1">Clause 3.9.1.1 Tilting Rule:</strong>
-          Zero indication drift under prescribed inclination (50/1000) shall not exceed <span className="font-mono text-cyan-300 font-bold">1.0 e</span> ({e}g), and weighing error at test load shall comply with MPE.
+        <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-xs text-slate-700">
+          <strong className="text-slate-900 block mb-1">Clause 3.9.1.1 Tilting Rule:</strong>
+          Zero indication drift under prescribed inclination (50/1000) shall not exceed <span className="font-mono text-[#003366] font-bold">1.0 e</span> ({e}g), and weighing error at test load shall comply with MPE.
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-950/40 border border-slate-800 rounded-xl p-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 border border-slate-200 rounded-lg p-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+            <label className="block text-xs font-semibold text-slate-800 mb-1">
               Tilt Ratio (Inclination)
             </label>
             <select
               value={tiltRatio}
               onChange={(e) => setTiltRatio(e.target.value)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             >
               <option value="50/1000">50 / 1000 (Standard class III/IIII mobile)</option>
               <option value="20/1000">20 / 1000 (Class II instruments)</option>
@@ -106,7 +126,7 @@ export default function TiltTestForm({ instrument, evaluationId, operator, onSub
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+            <label className="block text-xs font-semibold text-slate-800 mb-1">
               Zero Indication Level (g)
             </label>
             <input
@@ -114,12 +134,12 @@ export default function TiltTestForm({ instrument, evaluationId, operator, onSub
               step="any"
               value={zeroIndicationLevel}
               onChange={(e) => setZeroIndicationLevel(parseFloat(e.target.value) || 0)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+            <label className="block text-xs font-semibold text-slate-800 mb-1">
               Zero Indication Tilted (g)
             </label>
             <input
@@ -127,14 +147,14 @@ export default function TiltTestForm({ instrument, evaluationId, operator, onSub
               step="any"
               value={zeroIndicationTilted}
               onChange={(e) => setZeroIndicationTilted(parseFloat(e.target.value) || 0)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-950/40 border border-slate-800 rounded-xl p-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 border border-slate-200 rounded-lg p-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+            <label className="block text-xs font-semibold text-slate-800 mb-1">
               Optional Test Load (g)
             </label>
             <input
@@ -142,12 +162,12 @@ export default function TiltTestForm({ instrument, evaluationId, operator, onSub
               step="any"
               value={testLoad ?? ''}
               onChange={(e) => setTestLoad(e.target.value === '' ? null : parseFloat(e.target.value))}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+            <label className="block text-xs font-semibold text-slate-800 mb-1">
               Indication Level (g)
             </label>
             <input
@@ -155,12 +175,12 @@ export default function TiltTestForm({ instrument, evaluationId, operator, onSub
               step="any"
               value={indicationLevel ?? ''}
               onChange={(e) => setIndicationLevel(e.target.value === '' ? null : parseFloat(e.target.value))}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+            <label className="block text-xs font-semibold text-slate-800 mb-1">
               Indication Tilted (g)
             </label>
             <input
@@ -168,15 +188,15 @@ export default function TiltTestForm({ instrument, evaluationId, operator, onSub
               step="any"
               value={indicationTilted ?? ''}
               onChange={(e) => setIndicationTilted(e.target.value === '' ? null : parseFloat(e.target.value))}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
           </div>
         </div>
 
         {/* Live zero drift summary */}
-        <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 flex items-center justify-between text-xs">
-          <span className="text-slate-400">Zero Drift Under Inclination:</span>
-          <span className="font-mono text-sm font-bold text-cyan-300">
+        <div className="bg-white border border-slate-200 rounded-lg p-3.5 flex items-center justify-between text-xs shadow-xs">
+          <span className="text-slate-600 font-medium">Zero Drift Under Inclination:</span>
+          <span className="font-mono text-sm font-bold text-[#003366]">
             {zeroDrift} g <span className="text-slate-500 text-xs font-normal">(Limit: &le; {e}g)</span>
           </span>
         </div>

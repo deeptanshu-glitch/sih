@@ -99,7 +99,7 @@ export async function getEvaluations(req, res, next) {
     const limit = parseInt(req.query.limit, 10) || 20;
     const skip = (page - 1) * limit;
 
-    const { status, instrumentId, evaluationType, search, myAssigned } = req.query;
+    const { status, instrumentId, evaluationType, search, myAssigned, unassigned, availablePool } = req.query;
     const filter = {};
 
     // RBAC filtering
@@ -108,8 +108,24 @@ export async function getEvaluations(req, res, next) {
         { createdBy: req.user.id || req.user.userId },
         { applicantEmail: req.user.email },
       ];
-    } else if (req.user && req.user.role === 'inspector' && myAssigned === 'true') {
-      filter.assignedInspectorId = req.user.id || req.user.userId;
+    } else if (req.user && (req.user.role === 'inspector' || req.user.role === 'engineer')) {
+      if (unassigned === 'true' || availablePool === 'true') {
+        filter.$and = [
+          { $or: [{ assignedInspectorId: null }, { assignedInspectorId: { $exists: false } }] },
+          { $or: [{ assignedTo: null }, { assignedTo: { $exists: false } }] },
+        ];
+      } else if (myAssigned === 'true') {
+        const uId = req.user.id || req.user.userId;
+        filter.$or = [
+          { assignedInspectorId: uId },
+          { assignedTo: uId },
+        ];
+      }
+    } else if (unassigned === 'true' || availablePool === 'true') {
+      filter.$and = [
+        { $or: [{ assignedInspectorId: null }, { assignedInspectorId: { $exists: false } }] },
+        { $or: [{ assignedTo: null }, { assignedTo: { $exists: false } }] },
+      ];
     }
 
     if (status && status !== 'all') {
@@ -328,6 +344,87 @@ export async function assignInspector(req, res, next) {
       success: true,
       message: 'Inspector assigned successfully',
       data: evaluation,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST / PUT / PATCH /api/evaluations/:id/claim or /api/applications/:id/claim (Testing Engineer claims an unassigned application from the Available Pool)
+export async function claimEvaluation(req, res, next) {
+  try {
+    const id = req.params.id || req.params.evaluationId || req.body?.id || req.body?.evaluationId || req.body?.applicationId || req.query?.id;
+
+    if (!id) {
+      return res.status(400).json({
+        success: false,
+        error: 'Evaluation ID is required',
+      });
+    }
+
+    let evaluation = null;
+    if (mongoose.Types.ObjectId.isValid(id)) {
+      evaluation = await Evaluation.findById(id);
+    }
+    if (!evaluation) {
+      evaluation = await Evaluation.findOne({
+        $or: [
+          { applicationNumber: id },
+          { reportNumber: id },
+        ],
+      });
+    }
+
+    if (!evaluation) {
+      return res.status(404).json({ success: false, error: `Application / Evaluation '${id}' not found` });
+    }
+
+    const currentUserId = req.user?.id || req.user?.userId;
+    const existingAssignee = evaluation.assignedInspectorId || evaluation.assignedTo;
+    if (existingAssignee && existingAssignee.toString() !== currentUserId?.toString()) {
+      return res.status(400).json({
+        success: false,
+        error: `Application is already claimed/assigned to another inspector (${evaluation.assignedOfficer || 'Another Inspector'}).`,
+      });
+    }
+
+    evaluation.assignedInspectorId = currentUserId;
+    evaluation.assignedTo = currentUserId;
+    evaluation.assignedOfficer = req.user?.name || 'Testing Engineer';
+    if (evaluation.status === 'SUBMITTED' || evaluation.status === 'DRAFT' || evaluation.status === 'Claimed') {
+      evaluation.status = 'UNDER_EVALUATION';
+    }
+
+    evaluation.auditTrail.push({
+      action: 'EVALUATION_CLAIMED',
+      performedBy: req.user?.name || req.user?.email || 'Testing Engineer',
+      role: req.user?.role || 'engineer',
+      details: `Claimed by testing engineer: ${evaluation.assignedOfficer}`,
+    });
+
+    await evaluation.save();
+
+    await logAudit({
+      user: req.user,
+      action: 'EVALUATION_CLAIMED',
+      entity: 'Evaluation',
+      entityId: evaluation._id,
+      details: { assignedOfficer: evaluation.assignedOfficer, inspectorId: currentUserId, assignedTo: currentUserId },
+      req,
+    });
+
+    const populated = await Evaluation.findById(evaluation._id)
+      .populate({
+        path: 'instrumentId',
+        populate: { path: 'manufacturerId' },
+      })
+      .populate('assignedInspectorId', 'name email designation organization')
+      .populate('createdBy', 'name email organization');
+
+    return res.status(200).json({
+      success: true,
+      message: 'Evaluation successfully claimed and added to your active testing workbench',
+      data: populated,
     });
   } catch (err) {
     next(err);

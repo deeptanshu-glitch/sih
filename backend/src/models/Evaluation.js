@@ -86,6 +86,10 @@ const evaluationSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       default: null,
     },
+    assignedTo: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
     assignedOfficer: {
       type: String,
       default: 'Unassigned',
@@ -103,6 +107,9 @@ const evaluationSchema = new mongoose.Schema(
         'UNDER_EVALUATION',
         'TESTING',
         'IN_PROGRESS',
+        'In Progress',
+        'Claimed',
+        'CLAIMED',
         'PENDING_REVIEW',
         'UNDER_REVIEW',
         'APPROVED',

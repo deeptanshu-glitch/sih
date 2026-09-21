@@ -178,15 +178,19 @@ export default function AuditLogsViewer() {
             <tbody className="divide-y divide-slate-200 font-mono text-[11px]">
               {loading ? (
                 <tr>
-                  <td colSpan="6" className="text-center py-8 text-slate-500 font-sans text-xs">
-                    <RefreshCw className="w-5 h-5 animate-spin mx-auto text-[#003366] mb-2" />
-                    Loading audit events...
+                  <td colSpan="6" className="text-center py-12 text-slate-600 font-sans text-xs">
+                    <div className="inline-flex items-center justify-center p-2.5 rounded-full bg-blue-50 text-[#003366] mb-2 animate-spin">
+                      <History className="w-5 h-5" />
+                    </div>
+                    <p className="font-bold text-xs text-slate-800">Loading statutory audit trail from MongoDB...</p>
+                    <p className="text-[11px] text-slate-400">Querying security and verification logs</p>
                   </td>
                 </tr>
               ) : logs.length === 0 ? (
                 <tr>
-                  <td colSpan="6" className="text-center py-8 text-slate-500 font-sans text-xs">
-                    No matching audit trail records found.
+                  <td colSpan="6" className="text-center py-10 text-slate-600 font-sans text-xs">
+                    <p className="font-bold text-slate-800 text-sm">No records found in the database</p>
+                    <p className="text-xs text-slate-400 mt-1">No statutory audit log events match the selected criteria.</p>
                   </td>
                 </tr>
               ) : (

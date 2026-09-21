@@ -34,27 +34,27 @@ export default function TestNavigationSidebar({
   const applicableCount = applicability?.applicableCount || 14;
 
   return (
-    <aside className="w-80 bg-slate-900/95 border-r border-slate-800 flex flex-col h-[calc(100vh-61px)] sticky top-[61px] overflow-y-auto">
+    <aside className="w-80 bg-white border-r border-slate-200 flex flex-col h-[calc(100vh-61px)] sticky top-[61px] overflow-y-auto">
       {/* Session Progress Header */}
-      <div className="p-4 border-b border-slate-800">
-        <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
-          <span className="font-semibold uppercase tracking-wider text-[11px] text-slate-300">
+      <div className="p-4 border-b border-slate-200 bg-slate-50">
+        <div className="flex items-center justify-between text-xs text-slate-600 mb-2">
+          <span className="font-bold uppercase tracking-wider text-[11px] text-[#003366]">
             Applicable Tests Progress
           </span>
-          <span className="font-mono text-cyan-400 font-bold">
+          <span className="font-mono text-[#003366] font-bold">
             {executedCount} / {applicableCount}
           </span>
         </div>
-        <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+        <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
           <div
-            className="bg-gradient-to-r from-indigo-500 to-emerald-400 h-full transition-all duration-300 rounded-full"
+            className="bg-[#003366] h-full transition-all duration-300 rounded-full"
             style={{ width: `${Math.min(100, Math.round((executedCount / Math.max(1, applicableCount)) * 100))}%` }}
           />
         </div>
       </div>
 
       {/* Test List by Category */}
-      <div className="p-3 space-y-5 flex-1">
+      <div className="p-3 space-y-4 flex-1">
         {categories.map((category) => {
           const catTests = OIML_TESTS_METADATA.filter((t) =>
             category.tests.includes(t.id)
@@ -63,8 +63,8 @@ export default function TestNavigationSidebar({
           if (catTests.length === 0) return null;
 
           return (
-            <div key={category.name} className="space-y-1.5">
-              <h3 className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-2 py-1">
+            <div key={category.name} className="space-y-1">
+              <h3 className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-2 py-0.5">
                 {category.name}
               </h3>
 
@@ -76,38 +76,38 @@ export default function TestNavigationSidebar({
                   const result = testResults[test.id];
                   const isActive = !isSummaryActive && activeTestId === test.id;
 
-                  let statusIcon = <Clock className="w-3.5 h-3.5 text-slate-500" />;
+                  let statusIcon = <Clock className="w-3.5 h-3.5 text-slate-400" />;
                   let statusBadge = (
-                    <span className="text-[10px] text-slate-500 bg-slate-800/80 px-1.5 py-0.5 rounded">
+                    <span className="text-[10px] text-slate-600 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded font-medium">
                       Pending
                     </span>
                   );
 
                   if (!isApplicable) {
-                    statusIcon = <MinusCircle className="w-3.5 h-3.5 text-slate-600" />;
+                    statusIcon = <MinusCircle className="w-3.5 h-3.5 text-slate-300" />;
                     statusBadge = (
-                      <span className="text-[9px] text-slate-500 bg-slate-800/40 px-1.5 py-0.5 rounded border border-slate-800">
+                      <span className="text-[9px] text-slate-400 bg-slate-50 px-1.5 py-0.5 rounded border border-slate-200">
                         Waived
                       </span>
                     );
                   } else if (result?.verdict === 'PASS') {
-                    statusIcon = <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />;
+                    statusIcon = <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />;
                     statusBadge = (
-                      <span className="text-[10px] font-bold text-emerald-300 bg-emerald-950/80 px-1.5 py-0.5 rounded border border-emerald-800/50">
+                      <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-300">
                         PASS
                       </span>
                     );
                   } else if (result?.verdict === 'FAIL') {
-                    statusIcon = <XCircle className="w-3.5 h-3.5 text-rose-400" />;
+                    statusIcon = <XCircle className="w-3.5 h-3.5 text-rose-600" />;
                     statusBadge = (
-                      <span className="text-[10px] font-bold text-rose-300 bg-rose-950/80 px-1.5 py-0.5 rounded border border-rose-800/50">
+                      <span className="text-[10px] font-bold text-rose-800 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-300">
                         FAIL
                       </span>
                     );
                   } else if (result?.verdict) {
-                    statusIcon = <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />;
+                    statusIcon = <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />;
                     statusBadge = (
-                      <span className="text-[10px] font-medium text-amber-300 bg-amber-950/80 px-1.5 py-0.5 rounded border border-amber-800/50">
+                      <span className="text-[10px] font-bold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-300">
                         {result.verdict}
                       </span>
                     );
@@ -118,26 +118,26 @@ export default function TestNavigationSidebar({
                       key={test.id}
                       onClick={() => onSelectTest(test.id)}
                       disabled={!isApplicable}
-                      className={`w-full text-left rounded-lg px-2.5 py-2 flex items-center justify-between gap-2 transition-all duration-150 ${
+                      className={`w-full text-left rounded-md px-2.5 py-2 flex items-center justify-between gap-2 transition-all cursor-pointer ${
                         isActive
-                          ? 'bg-indigo-600/20 border border-indigo-500 text-white shadow-sm'
+                          ? 'bg-[#003366] text-white shadow-xs font-semibold'
                           : isApplicable
-                          ? 'hover:bg-slate-800/70 text-slate-300'
-                          : 'opacity-40 hover:opacity-50 text-slate-500 cursor-not-allowed'
+                          ? 'hover:bg-slate-100 text-slate-700'
+                          : 'opacity-40 text-slate-400 cursor-not-allowed'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         {statusIcon}
                         <div className="truncate">
-                          <div className="text-xs font-medium truncate flex items-center gap-1.5">
-                            <span className="font-mono text-[11px] text-slate-400">
+                          <div className={`text-xs truncate flex items-center gap-1.5 ${isActive ? 'text-white' : 'text-slate-800'}`}>
+                            <span className={`font-mono text-[11px] ${isActive ? 'text-blue-200' : 'text-slate-400'}`}>
                               {test.number}.
                             </span>
                             {test.shortName}
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         {statusBadge}
                       </div>
                     </button>
@@ -150,17 +150,17 @@ export default function TestNavigationSidebar({
       </div>
 
       {/* Overall Verdict / Report Hand-off Link */}
-      <div className="p-3 border-t border-slate-800 bg-slate-950/60">
+      <div className="p-3 border-t border-slate-200 bg-slate-50">
         <button
           onClick={onOpenSummary}
-          className={`w-full rounded-xl px-3 py-2.5 flex items-center justify-between text-xs font-semibold transition-all ${
+          className={`w-full rounded-md px-3 py-2 flex items-center justify-between text-xs font-bold transition-all cursor-pointer ${
             isSummaryActive
-              ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/20 ring-1 ring-emerald-400'
-              : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
+              ? 'bg-[#003366] text-white shadow-xs'
+              : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-300'
           }`}
         >
           <div className="flex items-center gap-2">
-            <FileCheck className="w-4 h-4 text-emerald-400" />
+            <FileCheck className={`w-4 h-4 ${isSummaryActive ? 'text-white' : 'text-[#003366]'}`} />
             <span>Evaluation Verdict Summary</span>
           </div>
           <ChevronRight className="w-4 h-4 opacity-70" />

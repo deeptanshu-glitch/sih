@@ -16,6 +16,7 @@ import StatusBadge from '../common/StatusBadge';
 
 export default function ReviewQueue({
   applications = [],
+  loading = false,
   onOpenReviewScreen,
   onOpenReport,
   onOpenDetailsModal,
@@ -28,10 +29,10 @@ export default function ReviewQueue({
     const inst = app.instrument || app;
     const matchesSearch =
       (app.modelName || inst.modelName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (app.applicationId || app.id || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (app.applicationId || app.id || app._id || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
       (app.manufacturerName || inst.manufacturerId?.name || '').toLowerCase().includes(searchQuery.toLowerCase());
 
-    const isPendingReview = app.status === 'UNDER_REVIEW';
+    const isPendingReview = app.status === 'UNDER_REVIEW' || app.status === 'PENDING_REVIEW';
     const isApproved = app.status === 'APPROVED' || app.status === 'PASS';
     const isRejected = app.status === 'REJECTED' || app.status === 'FAIL';
     const isCorrection = app.status === 'CORRECTION_REQUIRED';
@@ -170,10 +171,21 @@ export default function ReviewQueue({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 font-normal">
-              {filtered.length === 0 ? (
+              {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-[#667085]">
-                    No applications currently awaiting statutory review.
+                  <td colSpan={7} className="px-4 py-12 text-center text-slate-600">
+                    <div className="inline-flex items-center justify-center p-2.5 rounded-full bg-blue-50 text-[#003366] mb-2 animate-spin">
+                      <Stamp className="w-5 h-5" />
+                    </div>
+                    <p className="font-bold text-xs text-slate-800">Loading statutory review queue...</p>
+                    <p className="text-[11px] text-slate-400">Fetching records from MongoDB</p>
+                  </td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-10 text-center text-[#667085]">
+                    <p className="font-bold text-slate-800 text-sm">No records found in the database</p>
+                    <p className="text-xs text-slate-400 mt-0.5">No applications currently matching your review queue criteria.</p>
                   </td>
                 </tr>
               ) : (

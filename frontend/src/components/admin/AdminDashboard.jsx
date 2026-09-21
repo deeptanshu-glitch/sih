@@ -259,10 +259,21 @@ export default function AdminDashboard({ onSelectTab, onOpenReport }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {applications.length === 0 ? (
+              {loading ? (
                 <tr>
-                  <td colSpan="6" className="text-center py-8 text-slate-500">
-                    No applications currently registered in the database.
+                  <td colSpan="6" className="text-center py-12 text-slate-600">
+                    <div className="inline-flex items-center justify-center p-2.5 rounded-full bg-blue-50 text-[#003366] mb-2 animate-spin">
+                      <ShieldAlert className="w-5 h-5" />
+                    </div>
+                    <p className="font-bold text-xs text-slate-800">Loading national applications repository...</p>
+                    <p className="text-[11px] text-slate-400">Querying live MongoDB records</p>
+                  </td>
+                </tr>
+              ) : applications.length === 0 ? (
+                <tr>
+                  <td colSpan="6" className="text-center py-10 text-slate-600">
+                    <p className="font-bold text-slate-800 text-sm">No records found in the database</p>
+                    <p className="text-xs text-slate-400 mt-1">No model approval applications currently registered in the database.</p>
                   </td>
                 </tr>
               ) : (

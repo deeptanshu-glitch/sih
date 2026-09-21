@@ -1,9 +1,4 @@
-/**
- * Real API Service for NAWI OIML R-76 Model Approval System
- * Directly communicates with Node/Express/MongoDB backend on /api endpoints.
- */
-
-const API_BASE = '/api';
+const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api';
 
 export const SEED_APPLICATIONS = [];
 
@@ -229,6 +224,75 @@ export async function assignInspector(id, inspectorId, officerName) {
   const data = await res.json();
   if (!res.ok || !data.success) {
     throw new Error(data.error || 'Failed to assign inspector');
+  }
+  return data.data;
+}
+
+export async function claimEvaluation(id) {
+  const headers = getAuthHeaders();
+  const payload = JSON.stringify({ id });
+
+  // 1. Try PUT /api/evaluations/:id/claim
+  try {
+    const res = await fetch(`${API_BASE}/evaluations/${id}/claim`, {
+      method: 'PUT',
+      headers,
+      body: payload,
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.success) return data.data;
+    }
+  } catch (err) {}
+
+  // 2. Try POST /api/evaluations/:id/claim
+  try {
+    const res = await fetch(`${API_BASE}/evaluations/${id}/claim`, {
+      method: 'POST',
+      headers,
+      body: payload,
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.success) return data.data;
+    }
+  } catch (err) {}
+
+  // 3. Try PUT /api/applications/:id/claim
+  try {
+    const res = await fetch(`${API_BASE}/applications/${id}/claim`, {
+      method: 'PUT',
+      headers,
+      body: payload,
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.success) return data.data;
+    }
+  } catch (err) {}
+
+  // 4. Try POST /api/applications/:id/claim
+  try {
+    const res = await fetch(`${API_BASE}/applications/${id}/claim`, {
+      method: 'POST',
+      headers,
+      body: payload,
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.success) return data.data;
+    }
+  } catch (err) {}
+
+  // Final fetch to throw exact error message if all fail
+  const res = await fetch(`${API_BASE}/evaluations/${id}/claim`, {
+    method: 'PUT',
+    headers,
+    body: payload,
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to claim evaluation');
   }
   return data.data;
 }

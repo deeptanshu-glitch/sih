@@ -11,17 +11,25 @@ import {
   Building2, 
   Send,
   FileText,
-  Eye
+  Eye,
+  HandMetal,
+  Inbox,
+  Sparkles,
+  RefreshCw
 } from 'lucide-react';
 import StatusBadge from '../common/StatusBadge';
 
 export default function EvaluationQueue({
   applications = [],
+  loading = false,
   onStartEvaluation,
   onRequestCorrection,
   onSubmitForReview,
   onOpenReport,
   onOpenDetailsModal,
+  onClaimEvaluation,
+  claimLoadingId,
+  currentUserId,
   filterType = 'ALL',
 }) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -31,14 +39,16 @@ export default function EvaluationQueue({
     const inst = app.instrument || app;
     const matchesSearch =
       (app.modelName || inst.modelName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (app.applicationId || app.id || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (app.applicationId || app.id || app._id || app.applicationNumber || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
       (app.manufacturerName || inst.manufacturerId?.name || '').toLowerCase().includes(searchQuery.toLowerCase());
 
     const isPending = app.status === 'SUBMITTED' || app.status === 'DRAFT';
     const isInProgress = app.status === 'UNDER_EVALUATION' || app.status === 'IN_PROGRESS';
     const isCompleted = app.status === 'UNDER_REVIEW' || app.status === 'APPROVED' || app.status === 'PASS';
     const isCorrection = app.status === 'CORRECTION_REQUIRED';
+    const isUnassigned = !app.assignedInspectorId || app.assignedOfficer === 'Unassigned';
 
+    if (selectedFilter === 'UNASSIGNED') return matchesSearch && isUnassigned;
     if (selectedFilter === 'PENDING') return matchesSearch && isPending;
     if (selectedFilter === 'IN_PROGRESS') return matchesSearch && isInProgress;
     if (selectedFilter === 'COMPLETED') return matchesSearch && isCompleted;
@@ -114,7 +124,8 @@ export default function EvaluationQueue({
               onChange={(e) => setSelectedFilter(e.target.value)}
               className="px-2.5 py-1.5 rounded border border-slate-300 focus:outline-none focus:border-[#003366] text-xs bg-slate-50 font-medium"
             >
-              <option value="ALL">All Assigned ({applications.length})</option>
+              <option value="ALL">All Applications ({applications.length})</option>
+              <option value="UNASSIGNED">Available Pool (Unassigned)</option>
               <option value="PENDING">Pending Start</option>
               <option value="IN_PROGRESS">In Progress / Active</option>
               <option value="COMPLETED">Completed / Submitted</option>
@@ -125,30 +136,55 @@ export default function EvaluationQueue({
       </div>
 
       {/* Queue Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {filtered.length === 0 ? (
-          <div className="col-span-2 rounded-md border border-[#D9E0EA] bg-white p-8 text-center text-[#667085] text-xs">
-            No evaluation records found in this queue.
+      {loading ? (
+        <div className="rounded-lg border border-slate-200 bg-white p-12 text-center shadow-xs">
+          <div className="inline-flex items-center justify-center p-3 rounded-full bg-blue-50 text-[#003366] mb-3 animate-spin">
+            <Scale className="w-6 h-6" />
           </div>
-        ) : (
-          filtered.map((app) => {
+          <p className="text-xs font-bold text-slate-800">Loading metrological evaluation queue...</p>
+          <p className="text-[11px] text-slate-500 mt-0.5">Fetching live test records from database</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {filtered.length === 0 ? (
+            <div className="col-span-2 rounded-lg border border-slate-200 bg-white p-10 text-center text-slate-600 text-xs shadow-xs space-y-2">
+              <ClipboardList className="w-10 h-10 text-slate-300 mx-auto" />
+              <p className="font-bold text-slate-800 text-sm">No records found in the database</p>
+              <p className="text-slate-500 text-[11px] max-w-md mx-auto">
+                There are currently no verification applications matching your queue filter in the system.
+              </p>
+            </div>
+          ) : (
+            filtered.map((app) => {
             const inst = app.instrument || app;
-            const appId = app.applicationId || app.id || app._id;
+            const appId = app.applicationNumber || app.applicationId || app.id || app._id;
+            const rawId = app.id || app._id || app.applicationId;
             const testsCount = app.tests?.length || 0;
             const isTestingActive = app.status === 'UNDER_EVALUATION' || app.status === 'IN_PROGRESS';
             const isCompleted = app.status === 'UNDER_REVIEW' || app.status === 'APPROVED' || app.status === 'PASS';
+            const isUnassigned = !app.assignedInspectorId || app.assignedOfficer === 'Unassigned';
+            const isClaiming = !!claimLoadingId && (claimLoadingId === rawId || claimLoadingId === appId);
 
             return (
               <div
-                key={appId}
-                className="rounded-md border border-[#D9E0EA] bg-white p-4 shadow-xs flex flex-col justify-between hover:border-[#0B3A82] transition-all"
+                key={rawId || appId}
+                className={`rounded-md border bg-white p-4 shadow-xs flex flex-col justify-between transition-all ${
+                  isUnassigned ? 'border-amber-300 hover:border-amber-500 bg-amber-50/10' : 'border-[#D9E0EA] hover:border-[#0B3A82]'
+                }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-2 mb-2">
                     <div>
-                      <span className="font-mono text-xs font-bold text-[#0B3A82]">
-                        {appId}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-[#0B3A82]">
+                          {appId}
+                        </span>
+                        {isUnassigned && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                            Available to Claim
+                          </span>
+                        )}
+                      </div>
                       <h4 className="text-sm font-bold text-[#172033] mt-0.5">
                         {inst.modelName || 'Electronic Scale'}
                       </h4>
@@ -198,7 +234,7 @@ export default function EvaluationQueue({
                     {onOpenDetailsModal && (
                       <button
                         onClick={() => onOpenDetailsModal(app)}
-                        className="flex items-center gap-1 px-2.5 py-1 rounded border border-[#D9E0EA] bg-[#F5F7FA] hover:bg-white text-[#172033] text-xs font-semibold"
+                        className="flex items-center gap-1 px-2.5 py-1 rounded border border-[#D9E0EA] bg-[#F5F7FA] hover:bg-white text-[#172033] text-xs font-semibold cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5 text-[#0B3A82]" />
                         <span>Specs</span>
@@ -207,7 +243,7 @@ export default function EvaluationQueue({
 
                     <button
                       onClick={() => onOpenReport(app)}
-                      className="flex items-center gap-1 px-2.5 py-1 rounded border border-[#D9E0EA] bg-[#F5F7FA] hover:bg-white text-[#172033] text-xs font-semibold"
+                      className="flex items-center gap-1 px-2.5 py-1 rounded border border-[#D9E0EA] bg-[#F5F7FA] hover:bg-white text-[#172033] text-xs font-semibold cursor-pointer"
                     >
                       <FileText className="w-3.5 h-3.5 text-[#667085]" />
                       <span>Report</span>
@@ -215,29 +251,46 @@ export default function EvaluationQueue({
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    {app.status !== 'CORRECTION_REQUIRED' && !isCompleted && (
+                    {isUnassigned && onClaimEvaluation ? (
                       <button
-                        onClick={() => onRequestCorrection(app)}
-                        className="flex items-center gap-1 px-2.5 py-1 rounded border border-[#FADBD8] bg-[#FDEDEC] hover:bg-[#FADBD8] text-[#B3261E] text-xs font-bold transition-all"
+                        onClick={() => onClaimEvaluation(app)}
+                        disabled={isClaiming}
+                        className="flex items-center gap-1.5 px-3 py-1 rounded text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 transition-all shadow-xs cursor-pointer disabled:opacity-50"
                       >
-                        <AlertTriangle className="w-3 h-3" />
-                        <span>Req. Correction</span>
+                        {isClaiming ? (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Sparkles className="w-3.5 h-3.5" />
+                        )}
+                        <span>{isClaiming ? 'Claiming...' : 'Claim & Evaluate'}</span>
                       </button>
-                    )}
+                    ) : (
+                      <>
+                        {app.status !== 'CORRECTION_REQUIRED' && !isCompleted && onRequestCorrection && (
+                          <button
+                            onClick={() => onRequestCorrection(app)}
+                            className="flex items-center gap-1 px-2.5 py-1 rounded border border-[#FADBD8] bg-[#FDEDEC] hover:bg-[#FADBD8] text-[#B3261E] text-xs font-bold transition-all cursor-pointer"
+                          >
+                            <AlertTriangle className="w-3 h-3" />
+                            <span>Req. Correction</span>
+                          </button>
+                        )}
 
-                    <button
-                      onClick={() => onStartEvaluation(app)}
-                      className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-bold text-white transition-all shadow-xs ${
-                        isTestingActive
-                          ? 'bg-[#B7791F] hover:bg-[#9C6719]'
-                          : isCompleted
-                          ? 'bg-[#0B3A82] hover:bg-[#082A5E]'
-                          : 'bg-[#0B3A82] hover:bg-[#082A5E]'
-                      }`}
-                    >
-                      <PlayCircle className="w-3.5 h-3.5" />
-                      <span>{isTestingActive ? 'Resume Tests' : isCompleted ? 'Inspect Tests' : 'Start OIML Tests'}</span>
-                    </button>
+                        <button
+                          onClick={() => onStartEvaluation(app)}
+                          className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-bold text-white transition-all shadow-xs cursor-pointer ${
+                            isTestingActive
+                              ? 'bg-[#B7791F] hover:bg-[#9C6719]'
+                              : isCompleted
+                              ? 'bg-[#0B3A82] hover:bg-[#082A5E]'
+                              : 'bg-[#0B3A82] hover:bg-[#082A5E]'
+                          }`}
+                        >
+                          <PlayCircle className="w-3.5 h-3.5" />
+                          <span>{isTestingActive ? 'Resume Tests' : isCompleted ? 'Inspect Tests' : 'Start OIML Tests'}</span>
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
@@ -245,6 +298,7 @@ export default function EvaluationQueue({
           })
         )}
       </div>
+    )}
     </div>
   );
 }

@@ -70,12 +70,13 @@ import {
 } from 'lucide-react';
 
 function MainAppContent() {
-  const { currentRole, currentUser, isAuthenticated, logout } = useAuth();
+  const { currentRole, currentUser, isAuthenticated, loading: authLoading, logout } = useAuth();
   const [authScreen, setAuthScreen] = useState('login'); // 'login' | 'signup'
 
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [applications, setApplications] = useState([]);
+  const [appsLoading, setAppsLoading] = useState(false);
 
   // Modals & Active State
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -95,20 +96,40 @@ function MainAppContent() {
   const [isSummaryActive, setIsSummaryActive] = useState(false);
   const [testResults, setTestResults] = useState({});
 
-  // Reset view state on role switch
+  // Reset view state on verified role change
   useEffect(() => {
     setActiveTab('dashboard');
     setSelectedReviewApp(null);
     setActiveEvaluationSession(null);
   }, [currentRole]);
 
+  // Route protection map: ensure user stays inside their authorized role features
+  const allowedTabsByRole = {
+    admin: ['dashboard', 'users', 'instruments', 'applications', 'evaluations', 'rules', 'audit', 'reports'],
+    manufacturer: ['dashboard', 'my_instruments', 'applications', 'track', 'corrections', 'certificates'],
+    inspector: ['dashboard', 'assigned', 'testing', 'compliance', 'completed'],
+    approving_authority: ['dashboard', 'pending_review', 'approved', 'rejected', 'certificates'],
+  };
+
+  useEffect(() => {
+    if (isAuthenticated && currentRole) {
+      const allowed = allowedTabsByRole[currentRole] || ['dashboard'];
+      if (!allowed.includes(activeTab)) {
+        setActiveTab('dashboard');
+      }
+    }
+  }, [activeTab, currentRole, isAuthenticated]);
+
   // Load backend applications
   const loadApplications = async () => {
+    setAppsLoading(true);
     try {
       const data = await fetchApplications();
       setApplications(data || []);
     } catch (err) {
       console.error('Failed to fetch applications:', err);
+    } finally {
+      setAppsLoading(false);
     }
   };
 
@@ -193,6 +214,21 @@ function MainAppContent() {
     }
   };
 
+  // If auth state is initializing, show GIGW session loader
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-[#F0F4F8] flex flex-col justify-center items-center font-sans">
+        <div className="bg-white p-8 rounded-lg border border-slate-200 shadow-lg text-center max-w-sm w-full mx-4">
+          <div className="w-12 h-12 rounded-full bg-[#003366] text-white flex items-center justify-center mx-auto mb-3 animate-spin">
+            <Scale className="w-6 h-6" />
+          </div>
+          <h3 className="text-sm font-bold text-slate-900">Authenticating Session...</h3>
+          <p className="text-xs text-slate-500 mt-1">Connecting to Directorate of Legal Metrology secure gateway</p>
+        </div>
+      </div>
+    );
+  }
+
   // If not authenticated, render Login / Signup screens
   if (!isAuthenticated) {
     return (
@@ -205,9 +241,15 @@ function MainAppContent() {
 
         <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 py-8 flex items-center justify-center">
           {authScreen === 'signup' ? (
-            <SignupPage onSwitchToLogin={() => setAuthScreen('login')} />
+            <SignupPage
+              onSwitchToLogin={() => setAuthScreen('login')}
+              onSuccess={() => setAuthScreen('login')}
+            />
           ) : (
-            <LoginPage onSwitchToSignup={() => setAuthScreen('signup')} />
+            <LoginPage
+              onSwitchToSignup={() => setAuthScreen('signup')}
+              onSuccess={() => {}}
+            />
           )}
         </main>
 
@@ -313,98 +355,154 @@ function MainAppContent() {
                 {activeTestId === 'accuracy' && (
                   <AccuracyTestForm
                     instrument={inst}
+                    evaluationId={activeEvaluationSession?.id || activeEvaluationSession?._id}
+                    operator={currentUser?.name || 'Testing Officer'}
+                    persistedResult={testResults['accuracy']}
                     savedResult={testResults['accuracy']}
+                    onSubmitTest={(type, obs) => handleCalculateTest('accuracy', obs)}
                     onCalculate={(obs) => handleCalculateTest('accuracy', obs)}
                   />
                 )}
                 {activeTestId === 'repeatability' && (
                   <RepeatabilityTestForm
                     instrument={inst}
+                    evaluationId={activeEvaluationSession?.id || activeEvaluationSession?._id}
+                    operator={currentUser?.name || 'Testing Officer'}
+                    persistedResult={testResults['repeatability']}
                     savedResult={testResults['repeatability']}
+                    onSubmitTest={(type, obs) => handleCalculateTest('repeatability', obs)}
                     onCalculate={(obs) => handleCalculateTest('repeatability', obs)}
                   />
                 )}
                 {activeTestId === 'eccentricity' && (
                   <EccentricityTestForm
                     instrument={inst}
+                    evaluationId={activeEvaluationSession?.id || activeEvaluationSession?._id}
+                    operator={currentUser?.name || 'Testing Officer'}
+                    persistedResult={testResults['eccentricity']}
                     savedResult={testResults['eccentricity']}
+                    onSubmitTest={(type, obs) => handleCalculateTest('eccentricity', obs)}
                     onCalculate={(obs) => handleCalculateTest('eccentricity', obs)}
                   />
                 )}
                 {activeTestId === 'discrimination' && (
                   <DiscriminationTestForm
                     instrument={inst}
+                    evaluationId={activeEvaluationSession?.id || activeEvaluationSession?._id}
+                    operator={currentUser?.name || 'Testing Officer'}
+                    persistedResult={testResults['discrimination']}
                     savedResult={testResults['discrimination']}
+                    onSubmitTest={(type, obs) => handleCalculateTest('discrimination', obs)}
                     onCalculate={(obs) => handleCalculateTest('discrimination', obs)}
                   />
                 )}
                 {activeTestId === 'warm_up' && (
                   <WarmupTestForm
                     instrument={inst}
+                    evaluationId={activeEvaluationSession?.id || activeEvaluationSession?._id}
+                    operator={currentUser?.name || 'Testing Officer'}
+                    persistedResult={testResults['warm_up']}
                     savedResult={testResults['warm_up']}
+                    onSubmitTest={(type, obs) => handleCalculateTest('warm_up', obs)}
                     onCalculate={(obs) => handleCalculateTest('warm_up', obs)}
                   />
                 )}
                 {activeTestId === 'zero_setting' && (
                   <ZeroSettingTestForm
                     instrument={inst}
+                    evaluationId={activeEvaluationSession?.id || activeEvaluationSession?._id}
+                    operator={currentUser?.name || 'Testing Officer'}
+                    persistedResult={testResults['zero_setting']}
                     savedResult={testResults['zero_setting']}
+                    onSubmitTest={(type, obs) => handleCalculateTest('zero_setting', obs)}
                     onCalculate={(obs) => handleCalculateTest('zero_setting', obs)}
                   />
                 )}
                 {activeTestId === 'tare' && (
                   <TareTestForm
                     instrument={inst}
+                    evaluationId={activeEvaluationSession?.id || activeEvaluationSession?._id}
+                    operator={currentUser?.name || 'Testing Officer'}
+                    persistedResult={testResults['tare']}
                     savedResult={testResults['tare']}
+                    onSubmitTest={(type, obs) => handleCalculateTest('tare', obs)}
                     onCalculate={(obs) => handleCalculateTest('tare', obs)}
                   />
                 )}
                 {activeTestId === 'creep' && (
                   <CreepTestForm
                     instrument={inst}
+                    evaluationId={activeEvaluationSession?.id || activeEvaluationSession?._id}
+                    operator={currentUser?.name || 'Testing Officer'}
+                    persistedResult={testResults['creep']}
                     savedResult={testResults['creep']}
+                    onSubmitTest={(type, obs) => handleCalculateTest('creep', obs)}
                     onCalculate={(obs) => handleCalculateTest('creep', obs)}
                   />
                 )}
                 {activeTestId === 'zero_return' && (
                   <ZeroReturnTestForm
                     instrument={inst}
+                    evaluationId={activeEvaluationSession?.id || activeEvaluationSession?._id}
+                    operator={currentUser?.name || 'Testing Officer'}
+                    persistedResult={testResults['zero_return']}
                     savedResult={testResults['zero_return']}
+                    onSubmitTest={(type, obs) => handleCalculateTest('zero_return', obs)}
                     onCalculate={(obs) => handleCalculateTest('zero_return', obs)}
                   />
                 )}
                 {activeTestId === 'temperature' && (
                   <TemperatureTestForm
                     instrument={inst}
+                    evaluationId={activeEvaluationSession?.id || activeEvaluationSession?._id}
+                    operator={currentUser?.name || 'Testing Officer'}
+                    persistedResult={testResults['temperature']}
                     savedResult={testResults['temperature']}
+                    onSubmitTest={(type, obs) => handleCalculateTest('temperature', obs)}
                     onCalculate={(obs) => handleCalculateTest('temperature', obs)}
                   />
                 )}
                 {activeTestId === 'temperature_effect_zero' && (
                   <TemperatureEffectZeroForm
                     instrument={inst}
+                    evaluationId={activeEvaluationSession?.id || activeEvaluationSession?._id}
+                    operator={currentUser?.name || 'Testing Officer'}
+                    persistedResult={testResults['temperature_effect_zero']}
                     savedResult={testResults['temperature_effect_zero']}
+                    onSubmitTest={(type, obs) => handleCalculateTest('temperature_effect_zero', obs)}
                     onCalculate={(obs) => handleCalculateTest('temperature_effect_zero', obs)}
                   />
                 )}
                 {activeTestId === 'tilt' && (
                   <TiltTestForm
                     instrument={inst}
+                    evaluationId={activeEvaluationSession?.id || activeEvaluationSession?._id}
+                    operator={currentUser?.name || 'Testing Officer'}
+                    persistedResult={testResults['tilt']}
                     savedResult={testResults['tilt']}
+                    onSubmitTest={(type, obs) => handleCalculateTest('tilt', obs)}
                     onCalculate={(obs) => handleCalculateTest('tilt', obs)}
                   />
                 )}
                 {activeTestId === 'power_supply' && (
                   <PowerSupplyTestForm
                     instrument={inst}
+                    evaluationId={activeEvaluationSession?.id || activeEvaluationSession?._id}
+                    operator={currentUser?.name || 'Testing Officer'}
+                    persistedResult={testResults['power_supply']}
                     savedResult={testResults['power_supply']}
+                    onSubmitTest={(type, obs) => handleCalculateTest('power_supply', obs)}
                     onCalculate={(obs) => handleCalculateTest('power_supply', obs)}
                   />
                 )}
                 {activeTestId === 'span_stability' && (
                   <SpanStabilityTestForm
                     instrument={inst}
+                    evaluationId={activeEvaluationSession?.id || activeEvaluationSession?._id}
+                    operator={currentUser?.name || 'Testing Officer'}
+                    persistedResult={testResults['span_stability']}
                     savedResult={testResults['span_stability']}
+                    onSubmitTest={(type, obs) => handleCalculateTest('span_stability', obs)}
                     onCalculate={(obs) => handleCalculateTest('span_stability', obs)}
                   />
                 )}
@@ -500,6 +598,7 @@ function MainAppContent() {
             {activeTab === 'evaluations' && (
               <EvaluationQueue
                 applications={applications}
+                loading={appsLoading}
                 onStartEvaluation={handleStartEvaluation}
                 onOpenReport={handleOpenReport}
                 onOpenDetailsModal={handleOpenDetailsModal}
@@ -565,7 +664,7 @@ function MainAppContent() {
                   Statutory Model Approval Lifecycle Tracker
                 </h2>
                 {applications.length > 0 ? (
-                  <ApplicationTracker application={applications[0]} />
+                  <ApplicationTracker applications={applications} />
                 ) : (
                   <p className="text-xs text-slate-400">No applications to track.</p>
                 )}
@@ -634,6 +733,7 @@ function MainAppContent() {
             {activeTab === 'assigned' && (
               <EvaluationQueue
                 applications={applications}
+                loading={appsLoading}
                 onStartEvaluation={handleStartEvaluation}
                 onOpenReport={handleOpenReport}
                 onOpenDetailsModal={handleOpenDetailsModal}
@@ -644,6 +744,7 @@ function MainAppContent() {
             {activeTab === 'completed' && (
               <EvaluationQueue
                 applications={applications.filter((a) => a.status === 'PENDING_REVIEW' || a.status === 'APPROVED')}
+                loading={appsLoading}
                 onStartEvaluation={handleStartEvaluation}
                 onOpenReport={handleOpenReport}
                 onOpenDetailsModal={handleOpenDetailsModal}
@@ -666,6 +767,7 @@ function MainAppContent() {
             {activeTab === 'pending_review' && (
               <ReviewQueue
                 applications={applications.filter((a) => a.status === 'PENDING_REVIEW' || a.status === 'UNDER_REVIEW')}
+                loading={appsLoading}
                 onOpenReviewScreen={handleOpenReviewScreen}
                 onOpenReport={handleOpenReport}
                 onOpenDetailsModal={handleOpenDetailsModal}
@@ -674,6 +776,7 @@ function MainAppContent() {
             {activeTab === 'approved' && (
               <ReviewQueue
                 applications={applications.filter((a) => a.status === 'APPROVED')}
+                loading={appsLoading}
                 onOpenReviewScreen={handleOpenReviewScreen}
                 onOpenReport={handleOpenReport}
                 onOpenDetailsModal={handleOpenDetailsModal}
@@ -682,6 +785,7 @@ function MainAppContent() {
             {activeTab === 'rejected' && (
               <ReviewQueue
                 applications={applications.filter((a) => a.status === 'REJECTED')}
+                loading={appsLoading}
                 onOpenReviewScreen={handleOpenReviewScreen}
                 onOpenReport={handleOpenReport}
                 onOpenDetailsModal={handleOpenDetailsModal}

@@ -3,13 +3,23 @@ import { Plus, Trash2, ArrowUp, ArrowDown, Calculator } from 'lucide-react';
 import TestFormLayout from '../TestFormLayout';
 import { OIML_TESTS_METADATA } from '../../constants/oimlTests';
 
-export default function AccuracyTestForm({ instrument, evaluationId, operator, onSubmitTest, persistedResult }) {
+export default function AccuracyTestForm({
+  instrument,
+  evaluationId,
+  operator,
+  onSubmitTest,
+  onCalculate,
+  persistedResult,
+  savedResult,
+  onAutoFill,
+  onClear,
+}) {
   const metadata = OIML_TESTS_METADATA.find((t) => t.id === 'accuracy');
 
   const [points, setPoints] = useState(() => metadata.defaultObservations(instrument).points);
   const [zeroError, setZeroError] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(persistedResult || null);
+  const [result, setResult] = useState(persistedResult || savedResult || null);
   const [validationError, setValidationError] = useState('');
 
   const maxCap = instrument?.maxCapacity || 15000;
@@ -37,6 +47,7 @@ export default function AccuracyTestForm({ instrument, evaluationId, operator, o
     setPoints(preset.points);
     setZeroError(0);
     setValidationError('');
+    if (onAutoFill) onAutoFill();
   };
 
   const handleReset = () => {
@@ -48,6 +59,7 @@ export default function AccuracyTestForm({ instrument, evaluationId, operator, o
     setZeroError(0);
     setResult(null);
     setValidationError('');
+    if (onClear) onClear();
   };
 
   const handleSubmit = async () => {
@@ -95,8 +107,11 @@ export default function AccuracyTestForm({ instrument, evaluationId, operator, o
         })),
       };
 
-      const res = await onSubmitTest('accuracy', payload);
-      setResult(res);
+      const submitFn = onSubmitTest || (onCalculate ? (type, pl) => onCalculate(pl) : null);
+      if (typeof submitFn === 'function') {
+        const res = await submitFn('accuracy', payload);
+        setResult(res);
+      }
     } catch (err) {
       setValidationError(err.message || 'Calculation failed.');
     } finally {
@@ -111,35 +126,37 @@ export default function AccuracyTestForm({ instrument, evaluationId, operator, o
       onSubmit={handleSubmit}
       onLoadPreset={handleLoadPreset}
       onReset={handleReset}
+      onAutoFill={handleLoadPreset}
+      onClear={handleReset}
       loading={loading}
       result={result}
       validationError={validationError}
     >
       <div className="space-y-4">
         {/* Zero Error Reference */}
-        <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+        <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
           <div>
-            <span className="font-semibold text-slate-300 block">Initial Zero-Point Error (E0)</span>
-            <span className="text-slate-500">
+            <span className="font-semibold text-slate-800 block">Initial Zero-Point Error (E0)</span>
+            <span className="text-slate-600">
               Clause A.4.4.3: Corrected error Ec = E - E0. Enter no-load error or let zero test load determine E0.
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <label className="text-slate-400">E0 (g):</label>
+            <label className="text-slate-700 font-medium">E0 (g):</label>
             <input
               type="number"
               step="any"
               value={zeroError}
               onChange={(e) => setZeroError(parseFloat(e.target.value) || 0)}
-              className="w-24 bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-right font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-24 bg-white border border-slate-300 rounded-md px-2.5 py-1.5 text-right font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
           </div>
         </div>
 
         {/* Test Points Table */}
-        <div className="overflow-x-auto rounded-xl border border-slate-800">
+        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
           <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-slate-950 text-slate-400 uppercase font-semibold text-[10px] tracking-wider border-b border-slate-800">
+            <thead className="bg-slate-50 text-slate-700 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200">
               <tr>
                 <th className="p-3">#</th>
                 <th className="p-3">Direction</th>
@@ -150,7 +167,7 @@ export default function AccuracyTestForm({ instrument, evaluationId, operator, o
                 <th className="p-3 text-center">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 bg-slate-900/50">
+            <tbody className="divide-y divide-slate-100 bg-white">
               {points.map((pt, idx) => {
                 const P =
                   pt.deltaL !== null && pt.deltaL !== undefined
@@ -158,13 +175,13 @@ export default function AccuracyTestForm({ instrument, evaluationId, operator, o
                     : pt.indication;
 
                 return (
-                  <tr key={idx} className="hover:bg-slate-800/40 transition-colors">
+                  <tr key={idx} className="hover:bg-slate-50/80 transition-colors">
                     <td className="p-3 font-mono text-slate-500">{idx + 1}</td>
                     <td className="p-3">
                       <select
                         value={pt.direction || 'increasing'}
                         onChange={(e) => handleUpdatePoint(idx, 'direction', e.target.value)}
-                        className="bg-slate-800 border border-slate-700 text-slate-200 rounded px-2 py-1 text-xs focus:outline-none"
+                        className="bg-white border border-slate-300 text-slate-800 rounded px-2 py-1 text-xs focus:outline-none focus:border-[#003366]"
                       >
                         <option value="increasing">▲ Increasing</option>
                         <option value="decreasing">▼ Decreasing</option>
@@ -176,7 +193,7 @@ export default function AccuracyTestForm({ instrument, evaluationId, operator, o
                         step="any"
                         value={pt.load}
                         onChange={(e) => handleUpdatePoint(idx, 'load', parseFloat(e.target.value) || 0)}
-                        className="w-28 bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-white font-mono text-xs focus:outline-none focus:border-indigo-500"
+                        className="w-28 bg-white border border-slate-300 rounded px-2.5 py-1 text-slate-900 font-mono text-xs focus:outline-none focus:border-[#003366]"
                         placeholder="Load"
                       />
                     </td>
@@ -186,7 +203,7 @@ export default function AccuracyTestForm({ instrument, evaluationId, operator, o
                         step="any"
                         value={pt.indication}
                         onChange={(e) => handleUpdatePoint(idx, 'indication', parseFloat(e.target.value) || 0)}
-                        className="w-28 bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-white font-mono text-xs focus:outline-none focus:border-indigo-500"
+                        className="w-28 bg-white border border-slate-300 rounded px-2.5 py-1 text-slate-900 font-mono text-xs focus:outline-none focus:border-[#003366]"
                         placeholder="Indication"
                       />
                     </td>
@@ -196,11 +213,11 @@ export default function AccuracyTestForm({ instrument, evaluationId, operator, o
                         step="any"
                         value={pt.deltaL ?? ''}
                         onChange={(e) => handleUpdatePoint(idx, 'deltaL', e.target.value === '' ? null : parseFloat(e.target.value))}
-                        className="w-24 bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-white font-mono text-xs focus:outline-none focus:border-indigo-500"
+                        className="w-24 bg-white border border-slate-300 rounded px-2.5 py-1 text-slate-900 font-mono text-xs focus:outline-none focus:border-[#003366]"
                         placeholder="0.5e"
                       />
                     </td>
-                    <td className="p-3 font-mono font-bold text-cyan-300 text-right">
+                    <td className="p-3 font-mono font-bold text-[#003366] text-right">
                       {isNaN(P) ? '-' : P}
                     </td>
                     <td className="p-3 text-center">
@@ -208,7 +225,7 @@ export default function AccuracyTestForm({ instrument, evaluationId, operator, o
                         type="button"
                         onClick={() => handleRemovePoint(idx)}
                         disabled={points.length <= 1}
-                        className="p-1 text-slate-500 hover:text-rose-400 disabled:opacity-30 disabled:hover:text-slate-500"
+                        className="p-1 text-slate-400 hover:text-red-600 disabled:opacity-30 disabled:hover:text-slate-400 transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -225,17 +242,17 @@ export default function AccuracyTestForm({ instrument, evaluationId, operator, o
           <button
             type="button"
             onClick={() => handleAddPoint('increasing')}
-            className="inline-flex items-center gap-1.5 text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs text-slate-700 bg-white hover:bg-slate-50 px-3 py-1.5 rounded-md border border-slate-300 shadow-xs transition-colors font-medium"
           >
-            <Plus className="w-3.5 h-3.5 text-indigo-400" />
+            <Plus className="w-3.5 h-3.5 text-[#003366]" />
             <span>Add Increasing Point</span>
           </button>
           <button
             type="button"
             onClick={() => handleAddPoint('decreasing')}
-            className="inline-flex items-center gap-1.5 text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs text-slate-700 bg-white hover:bg-slate-50 px-3 py-1.5 rounded-md border border-slate-300 shadow-xs transition-colors font-medium"
           >
-            <Plus className="w-3.5 h-3.5 text-cyan-400" />
+            <Plus className="w-3.5 h-3.5 text-[#003366]" />
             <span>Add Decreasing Point</span>
           </button>
         </div>

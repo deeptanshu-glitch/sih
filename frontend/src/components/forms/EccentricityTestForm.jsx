@@ -2,7 +2,17 @@ import React, { useState } from 'react';
 import TestFormLayout from '../TestFormLayout';
 import { OIML_TESTS_METADATA } from '../../constants/oimlTests';
 
-export default function EccentricityTestForm({ instrument, evaluationId, operator, onSubmitTest, persistedResult }) {
+export default function EccentricityTestForm({
+  instrument,
+  evaluationId,
+  operator,
+  onSubmitTest,
+  onCalculate,
+  persistedResult,
+  savedResult,
+  onAutoFill,
+  onClear,
+}) {
   const metadata = OIML_TESTS_METADATA.find((t) => t.id === 'eccentricity');
 
   const defaultData = metadata.defaultObservations(instrument);
@@ -12,7 +22,7 @@ export default function EccentricityTestForm({ instrument, evaluationId, operato
   const [positions, setPositions] = useState(defaultData.positions);
 
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(persistedResult || null);
+  const [result, setResult] = useState(persistedResult || savedResult || null);
   const [validationError, setValidationError] = useState('');
 
   const maxCap = instrument?.maxCapacity || 15000;
@@ -31,6 +41,7 @@ export default function EccentricityTestForm({ instrument, evaluationId, operato
     setPositions(preset.positions);
     setZeroReading(0);
     setValidationError('');
+    if (onAutoFill) onAutoFill();
   };
 
   const handleReset = () => {
@@ -46,6 +57,7 @@ export default function EccentricityTestForm({ instrument, evaluationId, operato
     });
     setResult(null);
     setValidationError('');
+    if (onClear) onClear();
   };
 
   const handleSubmit = async () => {
@@ -95,8 +107,11 @@ export default function EccentricityTestForm({ instrument, evaluationId, operato
         },
       };
 
-      const res = await onSubmitTest('eccentricity', payload);
-      setResult(res);
+      const submitFn = onSubmitTest || (onCalculate ? (type, pl) => onCalculate(pl) : null);
+      if (typeof submitFn === 'function') {
+        const res = await submitFn('eccentricity', payload);
+        setResult(res);
+      }
     } catch (err) {
       setValidationError(err.message || 'Calculation failed.');
     } finally {
@@ -111,15 +126,17 @@ export default function EccentricityTestForm({ instrument, evaluationId, operato
       onSubmit={handleSubmit}
       onLoadPreset={handleLoadPreset}
       onReset={handleReset}
+      onAutoFill={handleLoadPreset}
+      onClear={handleReset}
       loading={loading}
       result={result}
       validationError={validationError}
     >
       <div className="space-y-5">
         {/* Setup Row: Load, Receptor Type & Zero */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-950/60 border border-slate-800 rounded-xl p-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 border border-slate-200 rounded-lg p-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+            <label className="block text-xs font-semibold text-slate-800 mb-1">
               Eccentric Load (L)
             </label>
             <input
@@ -127,19 +144,19 @@ export default function EccentricityTestForm({ instrument, evaluationId, operato
               step="any"
               value={load}
               onChange={(e) => setLoad(parseFloat(e.target.value) || 0)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
             <span className="text-[10px] text-slate-500 mt-1 block">Usually ~ 1/3 Max ({Math.round(maxCap / 3)}g)</span>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+            <label className="block text-xs font-semibold text-slate-800 mb-1">
               Receptor Type
             </label>
             <select
               value={receptorType}
               onChange={(e) => setReceptorType(e.target.value)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             >
               <option value="four_points">4 Support Points / Standard Platter</option>
               <option value="cantilevers">Cantilever / Overhead Hook</option>
@@ -148,7 +165,7 @@ export default function EccentricityTestForm({ instrument, evaluationId, operato
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+            <label className="block text-xs font-semibold text-slate-800 mb-1">
               Zero Reference Reading (E0)
             </label>
             <input
@@ -156,59 +173,59 @@ export default function EccentricityTestForm({ instrument, evaluationId, operato
               step="any"
               value={zeroReading}
               onChange={(e) => setZeroReading(parseFloat(e.target.value) || 0)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
           </div>
         </div>
 
         {/* Visual Platter Positions Grid */}
         <div className="space-y-2">
-          <label className="block text-xs font-semibold text-slate-200">
+          <label className="block text-xs font-semibold text-slate-800">
             Receptor Loading Positions (Indication in grams)
           </label>
 
-          <div className="bg-slate-950 border border-slate-800 rounded-2xl p-6 relative max-w-lg mx-auto shadow-inner">
-            <div className="text-[11px] text-center text-slate-500 mb-4 font-mono">
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-6 relative max-w-lg mx-auto shadow-xs">
+            <div className="text-[11px] text-center text-slate-600 mb-4 font-mono font-medium">
               [ Standard 4-Corner Receptor Diagram (Clause A.4.7) ]
             </div>
 
             <div className="grid grid-cols-3 gap-4 items-center">
               {/* Corner 1: Top Left */}
-              <div className="bg-slate-900 border border-slate-700/80 rounded-xl p-3 text-center">
-                <span className="text-[10px] font-bold text-slate-400 block mb-1">Pos 1: Top-Left</span>
+              <div className="bg-white border border-slate-200 rounded-lg p-3 text-center shadow-xs">
+                <span className="text-[10px] font-bold text-slate-700 block mb-1">Pos 1: Top-Left</span>
                 <input
                   type="number"
                   step="any"
                   value={positions.pos1 ?? ''}
                   onChange={(e) => handleUpdatePosition('pos1', e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-center font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-50 border border-slate-300 rounded px-2 py-1 text-center font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
                 />
               </div>
 
               {/* Center Spacer */}
-              <div className="text-center text-slate-600 text-xs font-mono">---</div>
+              <div className="text-center text-slate-400 text-xs font-mono">---</div>
 
               {/* Corner 2: Top Right */}
-              <div className="bg-slate-900 border border-slate-700/80 rounded-xl p-3 text-center">
-                <span className="text-[10px] font-bold text-slate-400 block mb-1">Pos 2: Top-Right</span>
+              <div className="bg-white border border-slate-200 rounded-lg p-3 text-center shadow-xs">
+                <span className="text-[10px] font-bold text-slate-700 block mb-1">Pos 2: Top-Right</span>
                 <input
                   type="number"
                   step="any"
                   value={positions.pos2 ?? ''}
                   onChange={(e) => handleUpdatePosition('pos2', e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-center font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-50 border border-slate-300 rounded px-2 py-1 text-center font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
                 />
               </div>
 
               {/* Center Position */}
-              <div className="col-start-2 bg-indigo-950/50 border border-indigo-700/80 rounded-xl p-3 text-center shadow-lg shadow-indigo-950/50">
-                <span className="text-[10px] font-bold text-indigo-300 block mb-1">Center (Ref)</span>
+              <div className="col-start-2 bg-blue-50/60 border border-blue-200 rounded-lg p-3 text-center shadow-xs">
+                <span className="text-[10px] font-bold text-[#003366] block mb-1">Center (Ref)</span>
                 <input
                   type="number"
                   step="any"
                   value={positions.center ?? ''}
                   onChange={(e) => handleUpdatePosition('center', e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-center font-mono text-white text-xs focus:outline-none focus:border-indigo-500 font-bold"
+                  className="w-full bg-white border border-blue-300 rounded px-2 py-1 text-center font-mono text-[#003366] text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366] font-bold"
                 />
               </div>
 
@@ -216,29 +233,29 @@ export default function EccentricityTestForm({ instrument, evaluationId, operato
               <div className="col-span-3 h-0" />
 
               {/* Corner 4: Bottom Left */}
-              <div className="bg-slate-900 border border-slate-700/80 rounded-xl p-3 text-center">
-                <span className="text-[10px] font-bold text-slate-400 block mb-1">Pos 4: Bottom-Left</span>
+              <div className="bg-white border border-slate-200 rounded-lg p-3 text-center shadow-xs">
+                <span className="text-[10px] font-bold text-slate-700 block mb-1">Pos 4: Bottom-Left</span>
                 <input
                   type="number"
                   step="any"
                   value={positions.pos4 ?? ''}
                   onChange={(e) => handleUpdatePosition('pos4', e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-center font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-50 border border-slate-300 rounded px-2 py-1 text-center font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
                 />
               </div>
 
               {/* Center Spacer */}
-              <div className="text-center text-slate-600 text-xs font-mono">---</div>
+              <div className="text-center text-slate-400 text-xs font-mono">---</div>
 
               {/* Corner 3: Bottom Right */}
-              <div className="bg-slate-900 border border-slate-700/80 rounded-xl p-3 text-center">
-                <span className="text-[10px] font-bold text-slate-400 block mb-1">Pos 3: Bottom-Right</span>
+              <div className="bg-white border border-slate-200 rounded-lg p-3 text-center shadow-xs">
+                <span className="text-[10px] font-bold text-slate-700 block mb-1">Pos 3: Bottom-Right</span>
                 <input
                   type="number"
                   step="any"
                   value={positions.pos3 ?? ''}
                   onChange={(e) => handleUpdatePosition('pos3', e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-center font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-50 border border-slate-300 rounded px-2 py-1 text-center font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
                 />
               </div>
             </div>

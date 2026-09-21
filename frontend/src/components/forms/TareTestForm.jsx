@@ -2,7 +2,17 @@ import React, { useState } from 'react';
 import TestFormLayout from '../TestFormLayout';
 import { OIML_TESTS_METADATA } from '../../constants/oimlTests';
 
-export default function TareTestForm({ instrument, evaluationId, operator, onSubmitTest, persistedResult }) {
+export default function TareTestForm({
+  instrument,
+  evaluationId,
+  operator,
+  onSubmitTest,
+  onCalculate,
+  persistedResult,
+  savedResult,
+  onAutoFill,
+  onClear,
+}) {
   const metadata = OIML_TESTS_METADATA.find((t) => t.id === 'tare');
 
   const defaultData = metadata.defaultObservations(instrument);
@@ -13,7 +23,7 @@ export default function TareTestForm({ instrument, evaluationId, operator, onSub
   const [zeroReturnAfterTare, setZeroReturnAfterTare] = useState(defaultData.zeroReturnAfterTare);
 
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(persistedResult || null);
+  const [result, setResult] = useState(persistedResult || savedResult || null);
   const [validationError, setValidationError] = useState('');
 
   const maxCap = instrument?.maxCapacity || 15000;
@@ -27,6 +37,7 @@ export default function TareTestForm({ instrument, evaluationId, operator, onSub
     setDeltaL(preset.deltaL);
     setZeroReturnAfterTare(preset.zeroReturnAfterTare);
     setValidationError('');
+    if (onAutoFill) onAutoFill();
   };
 
   const handleReset = () => {
@@ -39,6 +50,7 @@ export default function TareTestForm({ instrument, evaluationId, operator, onSub
     setZeroReturnAfterTare(0);
     setResult(null);
     setValidationError('');
+    if (onClear) onClear();
   };
 
   const handleSubmit = async () => {
@@ -61,6 +73,12 @@ export default function TareTestForm({ instrument, evaluationId, operator, onSub
       return;
     }
 
+    const submitFn = onSubmitTest || (onCalculate ? (type, pl) => onCalculate(pl) : null);
+    if (!submitFn || typeof submitFn !== 'function') {
+      setValidationError('Submit handler is not configured.');
+      return;
+    }
+
     setLoading(true);
     try {
       const payload = {
@@ -71,7 +89,7 @@ export default function TareTestForm({ instrument, evaluationId, operator, onSub
         zeroReturnAfterTare: zeroReturnAfterTare !== null && zeroReturnAfterTare !== undefined ? Number(zeroReturnAfterTare) : null,
       };
 
-      const res = await onSubmitTest('tare', payload);
+      const res = await submitFn('tare', payload);
       setResult(res);
     } catch (err) {
       setValidationError(err.message || 'Calculation failed.');
@@ -87,19 +105,21 @@ export default function TareTestForm({ instrument, evaluationId, operator, onSub
       onSubmit={handleSubmit}
       onLoadPreset={handleLoadPreset}
       onReset={handleReset}
+      onAutoFill={handleLoadPreset}
+      onClear={handleReset}
       loading={loading}
       result={result}
       validationError={validationError}
     >
       <div className="space-y-4">
-        <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 text-xs text-slate-300">
-          <strong className="text-white block mb-1">Clause 4.6 Rule:</strong>
+        <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-xs text-slate-700">
+          <strong className="text-slate-900 block mb-1">Clause 4.6 Rule:</strong>
           Weighing performance with tare device shall meet MPE for the applied net load, and zero return after tare unloading shall not exceed 0.25e.
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 bg-slate-950/40 border border-slate-800 rounded-xl p-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 bg-slate-50 border border-slate-200 rounded-lg p-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+            <label className="block text-xs font-semibold text-slate-800 mb-1">
               Tare Load (T in grams)
             </label>
             <input
@@ -107,12 +127,12 @@ export default function TareTestForm({ instrument, evaluationId, operator, onSub
               step="any"
               value={tareLoad}
               onChange={(e) => setTareLoad(parseFloat(e.target.value) || 0)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+            <label className="block text-xs font-semibold text-slate-800 mb-1">
               Net Test Load (L_net in grams)
             </label>
             <input
@@ -120,12 +140,12 @@ export default function TareTestForm({ instrument, evaluationId, operator, onSub
               step="any"
               value={netLoad}
               onChange={(e) => setNetLoad(parseFloat(e.target.value) || 0)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+            <label className="block text-xs font-semibold text-slate-800 mb-1">
               Net Indication (I_net in grams)
             </label>
             <input
@@ -133,14 +153,14 @@ export default function TareTestForm({ instrument, evaluationId, operator, onSub
               step="any"
               value={netIndication}
               onChange={(e) => setNetIndication(parseFloat(e.target.value) || 0)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-950/40 border border-slate-800 rounded-xl p-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 border border-slate-200 rounded-lg p-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+            <label className="block text-xs font-semibold text-slate-800 mb-1">
               Turning Point Load (ΔL)
             </label>
             <input
@@ -148,12 +168,12 @@ export default function TareTestForm({ instrument, evaluationId, operator, onSub
               step="any"
               value={deltaL}
               onChange={(e) => setDeltaL(parseFloat(e.target.value) || 0)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1">
+            <label className="block text-xs font-semibold text-slate-800 mb-1">
               Zero Return After Tare Removal (g)
             </label>
             <input
@@ -161,7 +181,7 @@ export default function TareTestForm({ instrument, evaluationId, operator, onSub
               step="any"
               value={zeroReturnAfterTare}
               onChange={(e) => setZeroReturnAfterTare(parseFloat(e.target.value) || 0)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-white text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full bg-white border border-slate-300 rounded-md px-3 py-1.5 font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
             />
             <span className="text-[10px] text-slate-500 mt-1 block">Limit: &le; 0.25e ({Math.round(0.25 * e * 100) / 100}g)</span>
           </div>
