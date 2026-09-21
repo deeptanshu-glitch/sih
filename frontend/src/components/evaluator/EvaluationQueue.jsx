@@ -42,10 +42,10 @@ export default function EvaluationQueue({
       (app.applicationId || app.id || app._id || app.applicationNumber || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
       (app.manufacturerName || inst.manufacturerId?.name || '').toLowerCase().includes(searchQuery.toLowerCase());
 
-    const isPending = app.status === 'SUBMITTED' || app.status === 'DRAFT';
-    const isInProgress = app.status === 'UNDER_EVALUATION' || app.status === 'IN_PROGRESS';
-    const isCompleted = app.status === 'UNDER_REVIEW' || app.status === 'APPROVED' || app.status === 'PASS';
-    const isCorrection = app.status === 'CORRECTION_REQUIRED';
+    const isPending = app.status === 'SUBMITTED' || app.status === 'DRAFT' || app.status === 'Submitted' || app.status === 'Draft';
+    const isInProgress = app.status === 'UNDER_EVALUATION' || app.status === 'IN_PROGRESS' || app.status === 'Under Evaluation' || app.status === 'In Progress';
+    const isCompleted = app.status === 'UNDER_REVIEW' || app.status === 'APPROVED' || app.status === 'PASS' || app.status === 'PENDING_REVIEW' || app.status === 'COMPLETED' || app.status === 'Completed' || app.status === 'Pending Review' || app.status === 'Under Review' || app.status === 'Approved';
+    const isCorrection = app.status === 'CORRECTION_REQUIRED' || app.status === 'Correction Required';
     const isUnassigned = !app.assignedInspectorId || app.assignedOfficer === 'Unassigned';
 
     if (selectedFilter === 'UNASSIGNED') return matchesSearch && isUnassigned;

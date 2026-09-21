@@ -16,21 +16,29 @@ import { OIML_TESTS_METADATA } from '../constants/oimlTests';
 
 export default function OverallVerdictSummary({
   evaluationSession,
-  testResults,
+  evaluation,
+  testResults = {},
   applicability,
   onProceedToReport,
+  onOpenReport,
+  onCompleteEvaluation,
   onSelectTest,
 }) {
   const [verdictData, setVerdictData] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  const evaluationId = evaluationSession?.session?.id || evaluationSession?.session?._id;
+  const activeSession = evaluationSession || evaluation;
+  const evaluationId =
+    activeSession?.session?.id ||
+    activeSession?.session?._id ||
+    activeSession?.id ||
+    activeSession?._id;
 
   const loadVerdict = async () => {
-    if (!evaluationId) return;
+    if (!evaluationId || evaluationId.startsWith('eval-local-')) return;
     setLoading(true);
     try {
-      const resultsArray = Object.entries(testResults).map(([testType, res]) => ({
+      const resultsArray = Object.entries(testResults || {}).map(([testType, res]) => ({
         testType,
         ...res,
       }));

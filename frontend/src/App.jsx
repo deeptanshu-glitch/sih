@@ -140,7 +140,7 @@ function MainAppContent() {
   }, [isAuthenticated, currentRole]);
 
   const handleOpenReport = (app) => {
-    setActiveReportApp(app);
+    setActiveReportApp(app || activeEvaluationSession);
     setIsReportModalOpen(true);
   };
 
@@ -201,11 +201,14 @@ function MainAppContent() {
   };
 
   const handleCompleteEvaluation = async (remarks) => {
-    if (!activeEvaluationSession) return;
-    const evalId = activeEvaluationSession.id || activeEvaluationSession._id;
+    const session = activeEvaluationSession || activeReportApp;
+    if (!session) return;
+    const evalId = session.id || session._id;
     try {
-      await completeEvaluation(evalId, remarks);
+      await completeEvaluation(evalId, { remarks, reportData: { testResults, verdict: 'PASS' } });
       alert('Evaluation completed successfully and forwarded to Approving Authority.');
+      setIsReportModalOpen(false);
+      setActiveReportApp(null);
       setActiveEvaluationSession(null);
       setActiveTab('dashboard');
       loadApplications();
@@ -345,10 +348,16 @@ function MainAppContent() {
           <div className="lg:col-span-3">
             {isSummaryActive ? (
               <OverallVerdictSummary
+                evaluationSession={activeEvaluationSession}
                 evaluation={activeEvaluationSession}
                 testResults={testResults}
-                onCompleteEvaluation={handleCompleteEvaluation}
+                onProceedToReport={() => handleOpenReport(activeEvaluationSession)}
                 onOpenReport={() => handleOpenReport(activeEvaluationSession)}
+                onSelectTest={(id) => {
+                  setActiveTestId(id);
+                  setIsSummaryActive(false);
+                }}
+                onCompleteEvaluation={handleCompleteEvaluation}
               />
             ) : (
               <div className="bg-white rounded-lg border border-slate-200 shadow-xs p-4">
@@ -880,14 +889,17 @@ function MainAppContent() {
         />
       )}
 
-      {isReportModalOpen && activeReportApp && (
+      {isReportModalOpen && (activeReportApp || activeEvaluationSession) && (
         <ReportViewerModal
           isOpen={isReportModalOpen}
-          session={activeReportApp}
+          session={activeReportApp || activeEvaluationSession}
+          evaluationSession={activeReportApp || activeEvaluationSession}
+          testResults={testResults}
           onClose={() => {
             setIsReportModalOpen(false);
             setActiveReportApp(null);
           }}
+          onCompleteEvaluation={handleCompleteEvaluation}
         />
       )}
     </div>

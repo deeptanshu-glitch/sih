@@ -214,18 +214,6 @@ export default function TestFormLayout({
             </span>
             {result.explanation || (result.verdict === 'PASS' ? 'Test observations satisfy OIML tolerance limits.' : 'Tolerance exceeded.')}
           </div>
-
-          {/* Detailed Calculations Explorer */}
-          {result.calculations && (
-            <div className="mt-4 pt-3 border-t border-slate-200">
-              <span className="text-slate-600 text-xs font-bold block mb-2">
-                Calculated Intermediates & Limits:
-              </span>
-              <div className="bg-slate-50 rounded-lg p-3 border border-slate-200 overflow-x-auto text-[11px] font-mono text-slate-800">
-                <pre>{JSON.stringify(result.calculations, null, 2)}</pre>
-              </div>
-            </div>
-          )}
         </div>
       )}
     </div>

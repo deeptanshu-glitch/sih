@@ -329,11 +329,27 @@ export async function calculateAndPersistTest(evaluationId, testType, observatio
   return data.data;
 }
 
-export async function completeEvaluation(id, remarks) {
+export async function completeEvaluation(id, payload) {
+  const body = typeof payload === 'string' ? { remarks: payload } : (payload || {});
+  
+  // Try PUT first
+  try {
+    const res = await fetch(`${API_BASE}/evaluations/${id}/complete`, {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(body),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.success) return data.data;
+    }
+  } catch (err) {}
+
+  // Try POST
   const res = await fetch(`${API_BASE}/evaluations/${id}/complete`, {
     method: 'POST',
     headers: getAuthHeaders(),
-    body: JSON.stringify({ remarks }),
+    body: JSON.stringify(body),
   });
   const data = await res.json();
   if (!res.ok || !data.success) {

@@ -61,7 +61,10 @@ router.route('/claim')
   .patch(authorize('inspector', 'engineer', 'admin'), claimEvaluation);
 
 router.get('/:id/compliance', getComplianceStatus);
-router.post('/:id/complete', authorize('inspector', 'engineer', 'admin'), completeEvaluation);
+router.route('/:id/complete')
+  .post(authorize('inspector', 'engineer', 'admin'), completeEvaluation)
+  .put(authorize('inspector', 'engineer', 'admin'), completeEvaluation)
+  .patch(authorize('inspector', 'engineer', 'admin'), completeEvaluation);
 router.post('/:id/approve', authorize('approving_authority', 'reviewer', 'admin'), approveApplication);
 router.post('/:id/reject', authorize('approving_authority', 'reviewer', 'admin'), rejectApplication);
 router.post('/:id/request-correction', authorize('approving_authority', 'reviewer', 'admin'), requestCorrection);

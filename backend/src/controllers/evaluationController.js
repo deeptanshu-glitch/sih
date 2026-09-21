@@ -462,15 +462,27 @@ export async function getComplianceStatus(req, res, next) {
   }
 }
 
-// POST /api/evaluations/:id/complete (Inspector completes testing and submits for authority review)
+// POST/PUT /api/evaluations/:id/complete (Inspector completes testing and submits for authority review)
 export async function completeEvaluation(req, res, next) {
   try {
     const { id } = req.params;
-    const { remarks } = req.body;
+    const { remarks, tests, reportData } = req.body;
 
     const evaluation = await Evaluation.findById(id).populate('instrumentId');
     if (!evaluation) {
       return res.status(404).json({ success: false, error: 'Evaluation not found' });
+    }
+
+    // If tests were sent in payload, merge/sync into evaluation
+    if (Array.isArray(tests) && tests.length > 0) {
+      tests.forEach((t) => {
+        const existingIdx = evaluation.tests.findIndex((et) => et.testType === t.testType);
+        if (existingIdx >= 0) {
+          evaluation.tests[existingIdx] = { ...evaluation.tests[existingIdx].toObject(), ...t };
+        } else {
+          evaluation.tests.push(t);
+        }
+      });
     }
 
     // Verify compliance
@@ -492,6 +504,9 @@ export async function completeEvaluation(req, res, next) {
     evaluation.overallVerdict = compliance.overallVerdict;
     evaluation.status = 'PENDING_REVIEW';
     evaluation.evaluatorRemarks = remarks || evaluation.evaluatorRemarks || 'All mandatory OIML R76 test routines completed.';
+    if (reportData && typeof reportData === 'object') {
+      evaluation.reportNumber = reportData.reportNumber || evaluation.reportNumber;
+    }
     evaluation.auditTrail.push({
       action: 'EVALUATION_COMPLETED',
       performedBy: req.user?.name || req.user?.email || 'Inspector',
