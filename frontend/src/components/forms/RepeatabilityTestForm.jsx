@@ -196,20 +196,62 @@ export default function RepeatabilityTestForm({
         </div>
 
         {/* Live Spread Summary */}
-        <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 grid grid-cols-3 gap-2 text-center text-xs">
-          <div>
-            <span className="text-slate-600 block text-[10px]">Min Reading</span>
-            <strong className="font-mono text-slate-800">{minVal} g</strong>
-          </div>
-          <div>
-            <span className="text-slate-600 block text-[10px]">Max Reading</span>
-            <strong className="font-mono text-slate-800">{maxVal} g</strong>
-          </div>
-          <div>
-            <span className="text-slate-600 block text-[10px]">Difference Spread (Δ)</span>
-            <strong className="font-mono text-[#003366]">{spread} g</strong>
-          </div>
-        </div>
+        {(() => {
+          const eVal = instrument?.verificationScaleInterval || 5;
+          const LVal = Number(load) || 1;
+          const m = Math.abs(LVal) / eVal;
+          let mpeVal = 1.0 * eVal;
+          const accClass = instrument?.accuracyClass || 'III';
+          if (accClass === 'I' || accClass === 'Class I') {
+            mpeVal = m <= 50000 ? 0.5 * eVal : m <= 200000 ? 1.0 * eVal : 1.5 * eVal;
+          } else if (accClass === 'II' || accClass === 'Class II') {
+            mpeVal = m <= 5000 ? 0.5 * eVal : m <= 20000 ? 1.0 * eVal : 1.5 * eVal;
+          } else if (accClass === 'IIII' || accClass === 'Class IIII') {
+            mpeVal = m <= 50 ? 0.5 * eVal : m <= 200 ? 1.0 * eVal : 1.5 * eVal;
+          } else {
+            mpeVal = m <= 500 ? 0.5 * eVal : m <= 2000 ? 1.0 * eVal : 1.5 * eVal;
+          }
+
+          const ratio = mpeVal > 0 ? spread / mpeVal : 0;
+
+          return (
+            <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 text-xs space-y-2">
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div>
+                  <span className="text-slate-600 block text-[10px]">Min Reading</span>
+                  <strong className="font-mono text-slate-800">{minVal} g</strong>
+                </div>
+                <div>
+                  <span className="text-slate-600 block text-[10px]">Max Reading</span>
+                  <strong className="font-mono text-slate-800">{maxVal} g</strong>
+                </div>
+                <div>
+                  <span className="text-slate-600 block text-[10px]">Difference Spread (Δ)</span>
+                  <strong className="font-mono text-[#003366]">{spread} g</strong>
+                </div>
+              </div>
+
+              {spread > 0 && (
+                <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-[11px]">
+                  <span className="text-slate-600 font-medium">Allowed Repeatability Limit: ≤ {mpeVal} g</span>
+                  {spread > mpeVal ? (
+                    <span className="text-[10px] font-bold text-rose-800 bg-rose-50 border border-rose-300 px-2 py-0.5 rounded">
+                      Exceeds Allowed Spread ({spread}g &gt; {mpeVal}g)
+                    </span>
+                  ) : ratio >= 0.75 ? (
+                    <span className="text-[10px] font-bold text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded">
+                      ⚠️ Early Warning: Approaching Limit ({Math.round(ratio * 100)}% of MPE)
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                      Optimal Repeatability (≤ {mpeVal}g)
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
     </TestFormLayout>
   );

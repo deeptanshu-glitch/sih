@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { 
   X, 
   Building2, 
@@ -11,16 +11,23 @@ import {
   ArrowRight, 
   ArrowLeft, 
   FileCheck,
-  RefreshCw
+  RefreshCw,
+  Sparkles,
+  FileUp,
+  AlertTriangle,
+  FileText
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { createInstrument, createEvaluationSession, submitApplication } from '../../services/api';
+import { createInstrument, createEvaluationSession, submitApplication, extractDocumentDataViaAI } from '../../services/api';
 
 export default function CreateApplicationModal({ isOpen, onClose, onSuccess, onSaveDraft, onSubmitApplication }) {
   const { currentUser } = useAuth();
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [validationError, setValidationError] = useState('');
+  const [isOcrScanning, setIsOcrScanning] = useState(false);
+  const [ocrAnalysisResult, setOcrAnalysisResult] = useState(null);
+  const fileInputRef = useRef(null);
 
   const [formData, setFormData] = useState({
     // Step 1: Manufacturer
@@ -57,6 +64,41 @@ export default function CreateApplicationModal({ isOpen, onClose, onSuccess, onS
     temperatureRange: '-10°C to +40°C',
     notes: 'Commercial bench/counter weighing instrument with digital price computing facility.',
   });
+
+  const handleScanDocumentViaAI = async (selectedFile) => {
+    setIsOcrScanning(true);
+    setValidationError('');
+    try {
+      const response = await extractDocumentDataViaAI(selectedFile || { filename: 'Manufacturer_Pattern_Approval_Dossier.pdf' });
+      if (response && response.data) {
+        const ext = response.data;
+        setFormData((prev) => ({
+          ...prev,
+          manufacturerName: ext.manufacturerName || prev.manufacturerName,
+          licenseNumber: ext.licenseNumber || prev.licenseNumber,
+          modelName: ext.modelName || prev.modelName,
+          modelNumber: ext.modelNumber || prev.modelNumber,
+          accuracyClass: ext.accuracyClass || prev.accuracyClass,
+          maxCapacity: String(ext.maxCapacity ?? prev.maxCapacity),
+          minCapacity: String(ext.minCapacity ?? prev.minCapacity),
+          verificationScaleInterval: String(ext.verificationScaleInterval ?? prev.verificationScaleInterval),
+          scaleInterval: String(ext.scaleInterval ?? prev.scaleInterval),
+          indicationType: ext.indicationType || prev.indicationType,
+          powerSource: ext.powerSource || prev.powerSource,
+          isPortable: ext.isPortable || prev.isPortable,
+          hasTare: ext.hasTare || prev.hasTare,
+          hasZeroSetting: ext.hasZeroSetting || prev.hasZeroSetting,
+        }));
+      }
+      if (response && response.documentHealth) {
+        setOcrAnalysisResult(response.documentHealth);
+      }
+    } catch (err) {
+      setValidationError(err.message || 'AI document scanning failed');
+    } finally {
+      setIsOcrScanning(false);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -279,6 +321,94 @@ export default function CreateApplicationModal({ isOpen, onClose, onSuccess, onS
 
         {/* Form Body */}
         <div className="p-6 max-h-[60vh] overflow-y-auto">
+          {/* AI Document Scanner & Auto-Fill Toolbar */}
+          <div className="mb-5 p-3.5 rounded-lg border border-blue-200 bg-blue-50/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded bg-[#0B3A82] text-amber-300 flex items-center justify-center shrink-0 shadow-xs">
+                <Sparkles className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="font-bold text-[#0B3A82] block">AI Technical Dossier &amp; OCR Auto-Fill</span>
+                <span className="text-slate-600 text-[11px]">
+                  Upload manufacturer datasheet / certificate PDF to auto-populate metrological specifications.
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <input
+                type="file"
+                ref={fileInputRef}
+                className="hidden"
+                accept=".pdf,.png,.jpg,.jpeg"
+                onChange={(e) => {
+                  if (e.target.files?.[0]) {
+                    handleScanDocumentViaAI(e.target.files[0]);
+                  }
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isOcrScanning}
+                className="px-3 py-1.5 bg-[#0B3A82] hover:bg-[#082A5E] disabled:opacity-50 text-white rounded text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-all"
+              >
+                {isOcrScanning ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-amber-300" />
+                    <span>Analyzing &amp; Pre-filling Form...</span>
+                  </>
+                ) : (
+                  <>
+                    <FileUp className="w-3.5 h-3.5 text-amber-300" />
+                    <span>Scan Document &amp; Pre-fill via AI</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* AI Document Health & Diagnostic Panel */}
+          {ocrAnalysisResult && (
+            <div className="mb-5 p-4 rounded-lg border border-emerald-200 bg-emerald-50/70 text-xs space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 font-bold text-emerald-900">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                  <span>AI Document Health &amp; Diagnostic Panel: {ocrAnalysisResult.filename}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-emerald-200 text-emerald-900 border border-emerald-300">
+                    Health: {ocrAnalysisResult.status} ({ocrAnalysisResult.score}/100)
+                  </span>
+                  <span className="text-[10px] text-slate-500 font-mono">
+                    Conf: {ocrAnalysisResult.confidence}
+                  </span>
+                </div>
+              </div>
+
+              <p className="text-slate-700 text-[11.5px]">
+                Metrological fields extracted and verified against OIML R-76 standards. Form has been auto-populated with manufacturer and scale specifications.
+              </p>
+
+              {ocrAnalysisResult.inconsistencies?.length > 0 && (
+                <div className="mt-2 space-y-1 pt-2 border-t border-emerald-200">
+                  <span className="text-[10.5px] font-bold text-slate-700 uppercase block">
+                    Detected Inconsistencies &amp; Guidance:
+                  </span>
+                  {ocrAnalysisResult.inconsistencies.map((inc, i) => (
+                    <div
+                      key={i}
+                      className="flex items-center gap-1.5 text-[11px] text-amber-900 bg-amber-100/70 border border-amber-200 px-2 py-1 rounded"
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                      <span>{inc.message}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* STEP 1: Manufacturer Details */}
           {currentStep === 1 && (
             <div className="space-y-4">

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   CheckCircle2,
   XCircle,
@@ -7,8 +7,12 @@ import {
   FileCheck,
   ChevronRight,
   ShieldAlert,
+  Sparkles,
+  Info,
+  RefreshCw,
 } from 'lucide-react';
 import { OIML_TESTS_METADATA } from '../constants/oimlTests';
+import { fetchAiRecommendedTests } from '../services/api';
 
 export default function TestNavigationSidebar({
   activeTestId,
@@ -17,7 +21,31 @@ export default function TestNavigationSidebar({
   testResults,
   onOpenSummary,
   isSummaryActive,
+  instrument,
+  evaluationType,
 }) {
+  const [aiRecommendations, setAiRecommendations] = useState(null);
+  const [isAiRecommending, setIsAiRecommending] = useState(false);
+
+  const handleFetchAiRecommendations = async () => {
+    setIsAiRecommending(true);
+    try {
+      const data = await fetchAiRecommendedTests(
+        instrument || {},
+        evaluationType || 'pattern_approval'
+      );
+      if (data && data.recommendedTests) {
+        const recMap = new Map();
+        data.recommendedTests.forEach((t) => recMap.set(t.testType, t));
+        setAiRecommendations(recMap);
+      }
+    } catch (err) {
+      console.warn('AI test recommendation fallback:', err.message);
+    } finally {
+      setIsAiRecommending(false);
+    }
+  };
+
   const applicabilityMap = new Map(
     applicability?.tests?.map((t) => [t.testType, t.applicable]) || []
   );
@@ -36,8 +64,8 @@ export default function TestNavigationSidebar({
   return (
     <aside className="w-80 bg-white border-r border-slate-200 flex flex-col h-[calc(100vh-61px)] sticky top-[61px] overflow-y-auto">
       {/* Session Progress Header */}
-      <div className="p-4 border-b border-slate-200 bg-slate-50">
-        <div className="flex items-center justify-between text-xs text-slate-600 mb-2">
+      <div className="p-4 border-b border-slate-200 bg-slate-50 space-y-3">
+        <div className="flex items-center justify-between text-xs text-slate-600">
           <span className="font-bold uppercase tracking-wider text-[11px] text-[#003366]">
             Applicable Tests Progress
           </span>
@@ -51,6 +79,26 @@ export default function TestNavigationSidebar({
             style={{ width: `${Math.min(100, Math.round((executedCount / Math.max(1, applicableCount)) * 100))}%` }}
           />
         </div>
+
+        {/* AI Recommend Tests Action Button */}
+        <button
+          type="button"
+          onClick={handleFetchAiRecommendations}
+          disabled={isAiRecommending}
+          className="w-full py-1.5 px-2.5 rounded bg-white hover:bg-slate-100 border border-blue-300 text-[#003366] text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+        >
+          {isAiRecommending ? (
+            <>
+              <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#003366]" />
+              <span>Analyzing Parameters...</span>
+            </>
+          ) : (
+            <>
+              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+              <span>{aiRecommendations ? 'Refresh AI Recommendations' : 'AI Recommend Tests'}</span>
+            </>
+          )}
+        </button>
       </div>
 
       {/* Test List by Category */}
@@ -75,6 +123,7 @@ export default function TestNavigationSidebar({
                     : true;
                   const result = testResults[test.id];
                   const isActive = !isSummaryActive && activeTestId === test.id;
+                  const aiRec = aiRecommendations?.get(test.id);
 
                   let statusIcon = <Clock className="w-3.5 h-3.5 text-slate-400" />;
                   let statusBadge = (
@@ -133,8 +182,26 @@ export default function TestNavigationSidebar({
                             <span className={`font-mono text-[11px] ${isActive ? 'text-blue-200' : 'text-slate-400'}`}>
                               {test.number}.
                             </span>
-                            {test.shortName}
+                            <span>{test.shortName}</span>
                           </div>
+                          {aiRec && (
+                            <div className="flex items-center gap-1 mt-0.5">
+                              <span
+                                className={`text-[8.5px] font-bold px-1 py-0.2 rounded flex items-center gap-0.5 ${
+                                  aiRec.recommended
+                                    ? isActive
+                                      ? 'bg-amber-400/30 text-amber-200'
+                                      : 'bg-amber-100 text-amber-800 border border-amber-300'
+                                    : isActive
+                                    ? 'bg-white/20 text-blue-100'
+                                    : 'bg-slate-100 text-slate-500'
+                                }`}
+                              >
+                                <Sparkles className="w-2 h-2" />
+                                {aiRec.recommended ? `AI: ${aiRec.priority || 'Rec'}` : 'AI: Waived'}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">

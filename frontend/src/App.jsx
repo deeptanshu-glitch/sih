@@ -11,6 +11,7 @@ import InstrumentDetailsModal from './components/common/InstrumentDetailsModal';
 import LoginPage from './components/auth/LoginPage';
 import SignupPage from './components/auth/SignupPage';
 import InstrumentRegistry from './components/common/InstrumentRegistry';
+import AiMetrologyAssistant from './components/common/AiMetrologyAssistant';
 
 // Role Views
 import ApplicantDashboard from './components/applicant/ApplicantDashboard';
@@ -343,6 +344,8 @@ function MainAppContent() {
               onSelectSummary={() => setIsSummaryActive(true)}
               isSummaryActive={isSummaryActive}
               testResults={testResults}
+              instrument={inst}
+              evaluationType={activeEvaluationSession?.evaluationType || 'pattern_approval'}
             />
           </div>
 
@@ -903,6 +906,9 @@ function MainAppContent() {
           onCompleteEvaluation={handleCompleteEvaluation}
         />
       )}
+
+      {/* Global AI Metrology Assistant Slide-out / Persistent Floating Widget */}
+      <AiMetrologyAssistant />
     </div>
   );
 }

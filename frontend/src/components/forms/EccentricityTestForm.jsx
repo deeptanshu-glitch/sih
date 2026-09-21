@@ -189,76 +189,131 @@ export default function EccentricityTestForm({
               [ Standard 4-Corner Receptor Diagram (Clause A.4.7) ]
             </div>
 
-            <div className="grid grid-cols-3 gap-4 items-center">
-              {/* Corner 1: Top Left */}
-              <div className="bg-white border border-slate-200 rounded-lg p-3 text-center shadow-xs">
-                <span className="text-[10px] font-bold text-slate-700 block mb-1">Pos 1: Top-Left</span>
-                <input
-                  type="number"
-                  step="any"
-                  value={positions.pos1 ?? ''}
-                  onChange={(e) => handleUpdatePosition('pos1', e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-300 rounded px-2 py-1 text-center font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
-                />
-              </div>
+              {/* Helper for Eccentricity position early warning */}
+              {(() => {
+                const eVal = instrument?.verificationScaleInterval || 5;
+                const LVal = Number(load) || 1;
+                const m = Math.abs(LVal) / eVal;
+                let mpeVal = 1.0 * eVal;
+                const accClass = instrument?.accuracyClass || 'III';
+                if (accClass === 'I' || accClass === 'Class I') {
+                  mpeVal = m <= 50000 ? 0.5 * eVal : m <= 200000 ? 1.0 * eVal : 1.5 * eVal;
+                } else if (accClass === 'II' || accClass === 'Class II') {
+                  mpeVal = m <= 5000 ? 0.5 * eVal : m <= 20000 ? 1.0 * eVal : 1.5 * eVal;
+                } else if (accClass === 'IIII' || accClass === 'Class IIII') {
+                  mpeVal = m <= 50 ? 0.5 * eVal : m <= 200 ? 1.0 * eVal : 1.5 * eVal;
+                } else {
+                  mpeVal = m <= 500 ? 0.5 * eVal : m <= 2000 ? 1.0 * eVal : 1.5 * eVal;
+                }
 
-              {/* Center Spacer */}
-              <div className="text-center text-slate-400 text-xs font-mono">---</div>
+                const centerError = (Number(positions.center) || LVal) - LVal;
 
-              {/* Corner 2: Top Right */}
-              <div className="bg-white border border-slate-200 rounded-lg p-3 text-center shadow-xs">
-                <span className="text-[10px] font-bold text-slate-700 block mb-1">Pos 2: Top-Right</span>
-                <input
-                  type="number"
-                  step="any"
-                  value={positions.pos2 ?? ''}
-                  onChange={(e) => handleUpdatePosition('pos2', e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-300 rounded px-2 py-1 text-center font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
-                />
-              </div>
+                const getPosStatus = (posVal) => {
+                  if (posVal === undefined || posVal === null || isNaN(posVal)) return null;
+                  const err = (Number(posVal) - LVal) - centerError;
+                  const absErr = Math.abs(err);
+                  const ratio = mpeVal > 0 ? absErr / mpeVal : 0;
+                  if (absErr > mpeVal) {
+                    return (
+                      <span className="mt-1 text-[9px] font-bold text-rose-800 bg-rose-50 border border-rose-200 px-1.5 py-0.2 rounded block">
+                        Exceeds MPE ({absErr}g &gt; {mpeVal}g)
+                      </span>
+                    );
+                  }
+                  if (ratio >= 0.75) {
+                    return (
+                      <span className="mt-1 text-[9px] font-bold text-amber-900 bg-amber-100 border border-amber-300 px-1.5 py-0.2 rounded block">
+                        ⚠️ Early Warning ({Math.round(ratio * 100)}% MPE)
+                      </span>
+                    );
+                  }
+                  return (
+                    <span className="mt-1 text-[9px] font-medium text-emerald-800 bg-emerald-50 px-1.5 py-0.2 rounded block">
+                      Within MPE (≤{mpeVal}g)
+                    </span>
+                  );
+                };
 
-              {/* Center Position */}
-              <div className="col-start-2 bg-blue-50/60 border border-blue-200 rounded-lg p-3 text-center shadow-xs">
-                <span className="text-[10px] font-bold text-[#003366] block mb-1">Center (Ref)</span>
-                <input
-                  type="number"
-                  step="any"
-                  value={positions.center ?? ''}
-                  onChange={(e) => handleUpdatePosition('center', e.target.value)}
-                  className="w-full bg-white border border-blue-300 rounded px-2 py-1 text-center font-mono text-[#003366] text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366] font-bold"
-                />
-              </div>
+                return (
+                  <div className="grid grid-cols-3 gap-4 items-center">
+                    {/* Corner 1: Top Left */}
+                    <div className="bg-white border border-slate-200 rounded-lg p-3 text-center shadow-xs">
+                      <span className="text-[10px] font-bold text-slate-700 block mb-1">Pos 1: Top-Left</span>
+                      <input
+                        type="number"
+                        step="any"
+                        value={positions.pos1 ?? ''}
+                        onChange={(e) => handleUpdatePosition('pos1', e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-300 rounded px-2 py-1 text-center font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
+                      />
+                      {getPosStatus(positions.pos1)}
+                    </div>
 
-              {/* Row Spacer */}
-              <div className="col-span-3 h-0" />
+                    {/* Center Spacer */}
+                    <div className="text-center text-slate-400 text-xs font-mono">---</div>
 
-              {/* Corner 4: Bottom Left */}
-              <div className="bg-white border border-slate-200 rounded-lg p-3 text-center shadow-xs">
-                <span className="text-[10px] font-bold text-slate-700 block mb-1">Pos 4: Bottom-Left</span>
-                <input
-                  type="number"
-                  step="any"
-                  value={positions.pos4 ?? ''}
-                  onChange={(e) => handleUpdatePosition('pos4', e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-300 rounded px-2 py-1 text-center font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
-                />
-              </div>
+                    {/* Corner 2: Top Right */}
+                    <div className="bg-white border border-slate-200 rounded-lg p-3 text-center shadow-xs">
+                      <span className="text-[10px] font-bold text-slate-700 block mb-1">Pos 2: Top-Right</span>
+                      <input
+                        type="number"
+                        step="any"
+                        value={positions.pos2 ?? ''}
+                        onChange={(e) => handleUpdatePosition('pos2', e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-300 rounded px-2 py-1 text-center font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
+                      />
+                      {getPosStatus(positions.pos2)}
+                    </div>
 
-              {/* Center Spacer */}
-              <div className="text-center text-slate-400 text-xs font-mono">---</div>
+                    {/* Center Position */}
+                    <div className="col-start-2 bg-blue-50/60 border border-blue-200 rounded-lg p-3 text-center shadow-xs">
+                      <span className="text-[10px] font-bold text-[#003366] block mb-1">Center (Ref)</span>
+                      <input
+                        type="number"
+                        step="any"
+                        value={positions.center ?? ''}
+                        onChange={(e) => handleUpdatePosition('center', e.target.value)}
+                        className="w-full bg-white border border-blue-300 rounded px-2 py-1 text-center font-mono text-[#003366] text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366] font-bold"
+                      />
+                      <span className="mt-1 text-[9px] font-bold text-blue-800 bg-blue-100 px-1.5 py-0.2 rounded block">
+                        Zero Baseline Ref (E0)
+                      </span>
+                    </div>
 
-              {/* Corner 3: Bottom Right */}
-              <div className="bg-white border border-slate-200 rounded-lg p-3 text-center shadow-xs">
-                <span className="text-[10px] font-bold text-slate-700 block mb-1">Pos 3: Bottom-Right</span>
-                <input
-                  type="number"
-                  step="any"
-                  value={positions.pos3 ?? ''}
-                  onChange={(e) => handleUpdatePosition('pos3', e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-300 rounded px-2 py-1 text-center font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
-                />
-              </div>
-            </div>
+                    {/* Row Spacer */}
+                    <div className="col-span-3 h-0" />
+
+                    {/* Corner 4: Bottom Left */}
+                    <div className="bg-white border border-slate-200 rounded-lg p-3 text-center shadow-xs">
+                      <span className="text-[10px] font-bold text-slate-700 block mb-1">Pos 4: Bottom-Left</span>
+                      <input
+                        type="number"
+                        step="any"
+                        value={positions.pos4 ?? ''}
+                        onChange={(e) => handleUpdatePosition('pos4', e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-300 rounded px-2 py-1 text-center font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
+                      />
+                      {getPosStatus(positions.pos4)}
+                    </div>
+
+                    {/* Center Spacer */}
+                    <div className="text-center text-slate-400 text-xs font-mono">---</div>
+
+                    {/* Corner 3: Bottom Right */}
+                    <div className="bg-white border border-slate-200 rounded-lg p-3 text-center shadow-xs">
+                      <span className="text-[10px] font-bold text-slate-700 block mb-1">Pos 3: Bottom-Right</span>
+                      <input
+                        type="number"
+                        step="any"
+                        value={positions.pos3 ?? ''}
+                        onChange={(e) => handleUpdatePosition('pos3', e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-300 rounded px-2 py-1 text-center font-mono text-slate-900 text-xs focus:outline-none focus:border-[#003366] focus:ring-1 focus:ring-[#003366]"
+                      />
+                      {getPosStatus(positions.pos3)}
+                    </div>
+                  </div>
+                );
+              })()}
           </div>
         </div>
       </div>

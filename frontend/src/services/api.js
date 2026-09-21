@@ -612,3 +612,69 @@ export async function fetchOverallVerdict(evaluationId) {
   }
   return { overallVerdict: 'INCOMPLETE', totalApplicable: 0, testSummary: [] };
 }
+
+// --------------------------------------------------------------------------
+// 9. AI & Intelligent Assistance Suite APIs
+// --------------------------------------------------------------------------
+
+export async function askAiAssistant({ query, message, context = {} }) {
+  const text = query || message || '';
+  let res = await fetch(`${API_BASE}/ai/assistant`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ query: text, message: text, context }),
+  });
+
+  if (res.status === 404) {
+    res = await fetch(`${API_BASE}/ai/chat`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ query: text, message: text, context }),
+    });
+  }
+
+  const data = await res.json();
+  if (!res.ok || (!data.success && !data.reply && !data.answer)) {
+    throw new Error(data.error || 'Failed to query AI Legal Metrology Assistant');
+  }
+  return data;
+}
+
+export async function extractDocumentDataViaAI(fileOrPayload) {
+  let res;
+  if (fileOrPayload instanceof File || fileOrPayload instanceof Blob) {
+    const formData = new FormData();
+    formData.append('file', fileOrPayload);
+    const token = localStorage.getItem('nawi_jwt_token');
+    res = await fetch(`${API_BASE}/ai/extract-ocr`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+  } else {
+    res = await fetch(`${API_BASE}/ai/extract-ocr`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(fileOrPayload || {}),
+    });
+  }
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to perform AI document analysis');
+  }
+  return data;
+}
+
+export async function fetchAiRecommendedTests(instrument, evaluationType = 'pattern_approval') {
+  const res = await fetch(`${API_BASE}/ai/recommend-tests`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ instrument, evaluationType }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Failed to fetch AI test recommendations');
+  }
+  return data;
+}
+

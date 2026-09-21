@@ -164,6 +164,7 @@ export default function AccuracyTestForm({
                 <th className="p-3">Indication I (g)</th>
                 <th className="p-3">Turning Pt ΔL (g)</th>
                 <th className="p-3 text-right">Corrected P (g)</th>
+                <th className="p-3 text-center">Compliance / Risk</th>
                 <th className="p-3 text-center">Action</th>
               </tr>
             </thead>
@@ -173,6 +174,53 @@ export default function AccuracyTestForm({
                   pt.deltaL !== null && pt.deltaL !== undefined
                     ? Math.round((Number(pt.indication) + 0.5 * e - Number(pt.deltaL)) * 1e4) / 1e4
                     : pt.indication;
+
+                // Deterministic MPE Calculation helper for live observation early warning
+                const L = Number(pt.load) || 0;
+                const m = Math.abs(L) / (e || 1);
+                let rowMPE = 1.0 * e;
+                const accClass = instrument?.accuracyClass || 'III';
+                if (accClass === 'I' || accClass === 'Class I') {
+                  rowMPE = m <= 50000 ? 0.5 * e : m <= 200000 ? 1.0 * e : 1.5 * e;
+                } else if (accClass === 'II' || accClass === 'Class II') {
+                  rowMPE = m <= 5000 ? 0.5 * e : m <= 20000 ? 1.0 * e : 1.5 * e;
+                } else if (accClass === 'IIII' || accClass === 'Class IIII') {
+                  rowMPE = m <= 50 ? 0.5 * e : m <= 200 ? 1.0 * e : 1.5 * e;
+                } else {
+                  // Class III
+                  rowMPE = m <= 500 ? 0.5 * e : m <= 2000 ? 1.0 * e : 1.5 * e;
+                }
+
+                const uncorrectedError = !isNaN(P) ? Math.round((P - L) * 1e4) / 1e4 : 0;
+                const correctedError = Math.round((uncorrectedError - zeroError) * 1e4) / 1e4;
+                const absError = Math.abs(correctedError);
+                const ratioToMPE = rowMPE > 0 ? absError / rowMPE : 0;
+
+                let warningBadge = null;
+                if (!isNaN(P) && L > 0) {
+                  if (absError > rowMPE) {
+                    warningBadge = (
+                      <span className="text-[10px] font-bold text-rose-800 bg-rose-50 border border-rose-300 px-2 py-0.5 rounded inline-flex items-center gap-1" title={`Error ${absError}g exceeds MPE ${rowMPE}g`}>
+                        <span className="w-1.5 h-1.5 rounded-full bg-rose-600" />
+                        Exceeds MPE
+                      </span>
+                    );
+                  } else if (ratioToMPE >= 0.75) {
+                    warningBadge = (
+                      <span className="text-[10px] font-bold text-amber-900 bg-amber-50 border border-amber-300 px-2 py-0.5 rounded inline-flex items-center gap-1 shadow-2xs" title={`Error is ${Math.round(ratioToMPE * 100)}% of allowed MPE (${rowMPE}g)`}>
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                        ⚠️ Early Warning ({Math.round(ratioToMPE * 100)}% MPE)
+                      </span>
+                    );
+                  } else {
+                    warningBadge = (
+                      <span className="text-[10px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded inline-flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+                        Normal (≤{rowMPE}g)
+                      </span>
+                    );
+                  }
+                }
 
                 return (
                   <tr key={idx} className="hover:bg-slate-50/80 transition-colors">
@@ -219,6 +267,9 @@ export default function AccuracyTestForm({
                     </td>
                     <td className="p-3 font-mono font-bold text-[#003366] text-right">
                       {isNaN(P) ? '-' : P}
+                    </td>
+                    <td className="p-3 text-center">
+                      {warningBadge || <span className="text-slate-400 text-[11px]">-</span>}
                     </td>
                     <td className="p-3 text-center">
                       <button

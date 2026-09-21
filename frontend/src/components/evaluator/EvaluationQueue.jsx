@@ -15,10 +15,12 @@ import {
   HandMetal,
   Inbox,
   Sparkles,
-  RefreshCw
+  RefreshCw,
+  X
 } from 'lucide-react';
 import StatusBadge from '../common/StatusBadge';
 import { useTranslation } from 'react-i18next';
+import { fetchAiRecommendedTests } from '../../services/api';
 
 export default function EvaluationQueue({
   applications = [],
@@ -36,6 +38,21 @@ export default function EvaluationQueue({
   const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState(filterType);
+  const [aiRecModalData, setAiRecModalData] = useState(null);
+  const [isAiRecommending, setIsAiRecommending] = useState(false);
+
+  const handleRecommendForApp = async (targetApp) => {
+    setIsAiRecommending(true);
+    const inst = targetApp?.instrument || targetApp || {};
+    try {
+      const data = await fetchAiRecommendedTests(inst, targetApp?.evaluationType || 'pattern_approval');
+      setAiRecModalData({ app: targetApp, recommendations: data });
+    } catch (err) {
+      alert(err.message || 'Failed to generate AI recommendations');
+    } finally {
+      setIsAiRecommending(false);
+    }
+  };
 
   const filtered = applications.filter((app) => {
     const inst = app.instrument || app;
@@ -118,7 +135,7 @@ export default function EvaluationQueue({
         </div>
 
         {/* Secondary Filter Bar */}
-        <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 text-xs">
           <div className="flex items-center gap-2">
             <span className="font-semibold text-slate-600">{t('filter_queue')}:</span>
             <select
@@ -134,8 +151,109 @@ export default function EvaluationQueue({
               <option value="CORRECTIONS">{t('correction_required')}</option>
             </select>
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              const target = filtered[0] || applications[0] || { accuracyClass: 'III', maxCapacity: 15000, verificationScaleInterval: 5, isElectronic: true, isPortable: true };
+              handleRecommendForApp(target);
+            }}
+            disabled={isAiRecommending}
+            className="px-3 py-1.5 rounded bg-white hover:bg-slate-50 border border-blue-300 text-[#003366] text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
+          >
+            {isAiRecommending ? (
+              <>
+                <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#003366]" />
+                <span>Analyzing Metrological Specs...</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                <span>AI Recommend Tests</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
+
+      {/* AI Recommendation Modal */}
+      {aiRecModalData && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <div className="bg-white rounded-lg shadow-2xl border border-slate-300 max-w-2xl w-full max-h-[85vh] flex flex-col font-sans">
+            <div className="bg-[#003366] text-white px-5 py-3.5 rounded-t-lg flex items-center justify-between border-b border-blue-900">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-amber-300" />
+                <div>
+                  <h3 className="text-sm font-bold tracking-tight">
+                    AI Test Suite Recommendation &amp; Applicability Analysis
+                  </h3>
+                  <p className="text-[11px] text-blue-100">
+                    OIML R 76-1:2006 Clause-Grounded Metrological Analysis
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setAiRecModalData(null)}
+                className="p-1 text-blue-200 hover:text-white hover:bg-white/10 rounded transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4 text-xs">
+              <div className="p-3.5 rounded bg-blue-50 border border-blue-200 text-[#003366]">
+                <p className="font-bold text-xs mb-1">AI Recommendation Summary:</p>
+                <p className="text-slate-700 leading-relaxed">
+                  {aiRecModalData.recommendations?.summary || 'Recommended tests based on technical specifications.'}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <h4 className="font-bold uppercase tracking-wider text-[11px] text-[#003366]">
+                  Applicable &amp; Waived Test Breakdown:
+                </h4>
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden bg-white">
+                  {aiRecModalData.recommendations?.recommendedTests?.map((t, idx) => (
+                    <div key={idx} className="p-3 flex items-start justify-between gap-3 hover:bg-slate-50 transition-colors">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-slate-900">{t.name}</span>
+                          <span
+                            className={`text-[9px] font-bold px-1.5 py-0.2 rounded ${
+                              t.recommended
+                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                : 'bg-slate-100 text-slate-500 border border-slate-200'
+                            }`}
+                          >
+                            {t.recommended ? `MANDATORY (${t.priority})` : 'WAIVED'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 leading-tight">
+                          {t.aiRationale || t.reason}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-amber-50 border border-amber-200 rounded p-2.5 text-[11px] text-amber-900 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>{aiRecModalData.recommendations?.disclaimer}</span>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 px-5 py-3 rounded-b-lg border-t border-slate-200 flex justify-end">
+              <button
+                onClick={() => setAiRecModalData(null)}
+                className="px-4 py-1.5 bg-[#003366] hover:bg-[#002244] text-white rounded font-bold text-xs cursor-pointer"
+              >
+                Close Recommendation
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Queue Grid */}
       {loading ? (
