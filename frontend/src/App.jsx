@@ -892,9 +892,13 @@ function MainAppContent() {
         <CreateApplicationModal
           isOpen={isCreateModalOpen}
           onClose={() => setIsCreateModalOpen(false)}
-          onSuccess={() => {
+          onSuccess={(result) => {
             setIsCreateModalOpen(false);
             loadApplications();
+            const appId = result?.applicationId || result?.evaluation?.applicationId || result?.evaluation?.applicationNumber;
+            if (appId) {
+              alert(`Application successfully submitted to Legal Metrology!\nOfficial Application ID: ${appId}`);
+            }
           }}
         />
       )}

@@ -192,14 +192,15 @@ export default function CreateApplicationModal({ isOpen, onClose, onSuccess, onS
 
       // 2. Create evaluation draft session
       const instId = createdInst.id || createdInst._id;
-      await createEvaluationSession({
+      const createdEval = await createEvaluationSession({
         instrumentId: instId,
         evaluationType: formData.evaluationType || 'pattern_approval',
         notes: formData.notes,
       });
+      const generatedAppId = createdEval?.applicationNumber || createdEval?.applicationId || createdEval?.id || createdEval?._id;
 
-      if (onSaveDraft) onSaveDraft(formData);
-      if (onSuccess) onSuccess();
+      if (onSaveDraft) onSaveDraft({ ...formData, applicationId: generatedAppId });
+      if (onSuccess) onSuccess({ ...formData, applicationId: generatedAppId, evaluation: createdEval });
       onClose();
     } catch (err) {
       setValidationError(err.message || 'Failed to save application draft in backend.');
@@ -240,10 +241,11 @@ export default function CreateApplicationModal({ isOpen, onClose, onSuccess, onS
 
       // 3. Submit evaluation for statutory review
       const evalId = createdEval.id || createdEval._id;
-      await submitApplication(evalId);
+      const submittedEval = await submitApplication(evalId);
+      const generatedAppId = submittedEval?.applicationNumber || submittedEval?.applicationId || createdEval?.applicationNumber || createdEval?.applicationId || evalId;
 
-      if (onSubmitApplication) onSubmitApplication(formData);
-      if (onSuccess) onSuccess();
+      if (onSubmitApplication) onSubmitApplication({ ...formData, applicationId: generatedAppId });
+      if (onSuccess) onSuccess({ ...formData, applicationId: generatedAppId, evaluation: submittedEval });
       onClose();
     } catch (err) {
       setValidationError(err.message || 'Failed to submit application to backend.');

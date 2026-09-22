@@ -9,12 +9,23 @@ import { sendNotification } from '../utils/notifier.js';
 // POST /api/evaluations (Create Application / Evaluation Draft)
 export async function createEvaluation(req, res, next) {
   try {
+    // 1. Aggressively sanitize applicationId from incoming payload
+    if (!req.body.applicationId || req.body.applicationId === 'null' || req.body.applicationId === 'undefined') {
+      delete req.body.applicationId;
+    }
+    const year = new Date().getFullYear();
+    const randomSuffix = Math.floor(100000 + Math.random() * 900000);
+    req.body.applicationId = req.body.applicationId || `IND-LM-${year}-${randomSuffix}`;
+    req.body.applicationNumber = req.body.applicationNumber || req.body.applicationId;
+
     const {
       instrumentId,
       evaluationType = 'pattern_approval',
       environmentalConditions,
       labConditions,
       notes,
+      applicationId,
+      applicationNumber,
     } = req.body;
 
     if (!instrumentId) {
@@ -45,7 +56,12 @@ export async function createEvaluation(req, res, next) {
       atmosphericPressure: labConditions?.pressureHpa || labConditions?.atmosphericPressure || 1013,
     };
 
+    const finalAppId = applicationId || `IND-LM-${year}-${randomSuffix}`;
+    const finalAppNumber = applicationNumber || finalAppId;
+
     const evaluation = new Evaluation({
+      applicationId: finalAppId,
+      applicationNumber: finalAppNumber,
       instrumentId,
       createdBy: req.user?.id || req.user?.userId || null,
       applicantName: req.user?.name || req.user?.organization || 'Applicant',
@@ -61,7 +77,7 @@ export async function createEvaluation(req, res, next) {
           action: 'APPLICATION_CREATED',
           performedBy: req.user?.name || req.user?.email || 'User',
           role: req.user?.role || 'manufacturer',
-          details: 'Application draft initiated',
+          details: `Application draft initiated (${finalAppId})`,
         },
       ],
     });

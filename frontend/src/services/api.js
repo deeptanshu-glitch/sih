@@ -190,11 +190,15 @@ export async function fetchEvaluationById(id) {
   return null;
 }
 
-export async function createEvaluationSession(payload) {
+export async function createEvaluationSession(payload = {}) {
+  const sanitized = { ...payload };
+  if (!sanitized.applicationId) {
+    delete sanitized.applicationId;
+  }
   const res = await fetch(`${API_BASE}/evaluations`, {
     method: 'POST',
     headers: getAuthHeaders(),
-    body: JSON.stringify(payload),
+    body: JSON.stringify(sanitized),
   });
   const data = await res.json();
   if (!res.ok || !data.success) {

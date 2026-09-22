@@ -69,6 +69,13 @@ const testSchema = new mongoose.Schema(
  */
 const evaluationSchema = new mongoose.Schema(
   {
+    applicationId: {
+      type: String,
+      unique: true,
+      sparse: true,
+      required: true,
+      default: () => `IND-LM-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`,
+    },
     applicationNumber: {
       type: String,
       trim: true,
@@ -255,13 +262,30 @@ const evaluationSchema = new mongoose.Schema(
   }
 );
 
-// Pre-save hook to generate applicationNumber if absent
-evaluationSchema.pre('save', function () {
-  if (!this.applicationNumber) {
+// Pre-validate hook to forcefully assign a unique string if applicationId is falsy BEFORE Mongoose validation & indexing check
+evaluationSchema.pre('validate', function (next) {
+  if (!this.applicationId || this.applicationId === 'null' || this.applicationId === 'undefined') {
     const year = new Date().getFullYear();
-    const rand = Math.floor(100000 + Math.random() * 900000);
-    this.applicationNumber = `IND-LM-${year}-${rand}`;
+    const randomSuffix = Math.floor(100000 + Math.random() * 900000);
+    this.applicationId = `IND-LM-${year}-${randomSuffix}-${Date.now().toString().slice(-4)}`;
   }
+  if (!this.applicationNumber || this.applicationNumber === 'null' || this.applicationNumber === 'undefined') {
+    this.applicationNumber = this.applicationId;
+  }
+  if (typeof next === 'function') next();
+});
+
+// Pre-save hook as second-layer fail-safe
+evaluationSchema.pre('save', function (next) {
+  if (!this.applicationId || this.applicationId === 'null' || this.applicationId === 'undefined') {
+    const year = new Date().getFullYear();
+    const randomSuffix = Math.floor(100000 + Math.random() * 900000);
+    this.applicationId = `IND-LM-${year}-${randomSuffix}-${Date.now().toString().slice(-4)}`;
+  }
+  if (!this.applicationNumber || this.applicationNumber === 'null' || this.applicationNumber === 'undefined') {
+    this.applicationNumber = this.applicationId;
+  }
+  if (typeof next === 'function') next();
 });
 
 evaluationSchema.set('toJSON', {
