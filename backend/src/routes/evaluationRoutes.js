@@ -78,6 +78,9 @@ router.get('/:id/audit-logs', getEvaluationAuditLogs);
 // 2. Report Endpoints
 router.route('/:id/generate-report')
   .post(authorize('admin', 'approving_authority', 'reviewer', 'inspector', 'engineer'), generateReport);
+router.route('/:id/generate')
+  .post(authorize('admin', 'approving_authority', 'reviewer', 'inspector', 'engineer'), generateReport)
+  .put(authorize('admin', 'approving_authority', 'reviewer', 'inspector', 'engineer'), generateReport);
 
 router.route('/:id/report/pdf')
   .get(downloadPdfReport);
@@ -90,6 +93,9 @@ router.route('/:id/report/data')
 
 router.route('/:id/sign-report')
   .post(authorize('admin', 'approving_authority', 'reviewer'), signReport);
+router.route('/:id/sign')
+  .post(authorize('admin', 'approving_authority', 'reviewer'), signReport)
+  .put(authorize('admin', 'approving_authority', 'reviewer'), signReport);
 
 // 3. Document Vault Endpoints
 router.route('/:id/documents')

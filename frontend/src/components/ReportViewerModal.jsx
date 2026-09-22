@@ -35,6 +35,7 @@ import {
   getPdfReportUrl,
   getDocxReportUrl,
   completeEvaluation,
+  fetchEvaluationById,
 } from '../services/api';
 
 export default function ReportViewerModal({
@@ -80,16 +81,31 @@ export default function ReportViewerModal({
     setLoading(true);
     try {
       if (evaluationId && !evaluationId.toString().startsWith('eval-local-')) {
-        const data = await fetchReportPreviewData(evaluationId);
-        if (data && (data.authority || data.instrument || data.tests)) {
-          setReportData(data);
-        } else {
-          synthesizeLocalReport();
+        let fetchedData = null;
+        try {
+          fetchedData = await fetchReportPreviewData(evaluationId);
+        } catch (previewErr) {
+          console.warn('Preview data endpoint fallback:', previewErr.message);
         }
-      } else {
-        // Fallback synthesize from local session
-        synthesizeLocalReport();
+
+        if (fetchedData && (fetchedData.authority || fetchedData.instrument || fetchedData.tests)) {
+          setReportData(fetchedData);
+          setLoading(false);
+          return;
+        }
+
+        try {
+          const evalDoc = await fetchEvaluationById(evaluationId);
+          if (evalDoc) {
+            synthesizeLocalReport(evalDoc);
+            setLoading(false);
+            return;
+          }
+        } catch (evalErr) {
+          console.warn('Direct evaluation query fallback:', evalErr.message);
+        }
       }
+      synthesizeLocalReport();
     } catch (err) {
       console.warn('Using client-synthesized preview:', err.message);
       synthesizeLocalReport();
@@ -98,13 +114,14 @@ export default function ReportViewerModal({
     }
   };
 
-  const synthesizeLocalReport = () => {
-    const inst = activeSession?.instrumentId || activeSession?.instrument || activeSession || {};
-    const mfg = inst.manufacturerId || activeSession?.manufacturerId || (typeof inst.manufacturerName === 'string' ? { name: inst.manufacturerName } : {}) || {};
-    const lab = activeSession?.labConditions || activeSession?.environmentalConditions || {};
+  const synthesizeLocalReport = (freshEval = null) => {
+    const sessionObj = freshEval || activeSession;
+    const inst = sessionObj?.instrumentId || sessionObj?.instrument || sessionObj || {};
+    const mfg = inst.manufacturerId || sessionObj?.manufacturerId || (typeof inst.manufacturerName === 'string' ? { name: inst.manufacturerName } : {}) || {};
+    const lab = sessionObj?.labConditions || sessionObj?.environmentalConditions || {};
     
     // Normalize tests
-    const rawTests = testResults || activeSession?.tests || {};
+    const rawTests = testResults || sessionObj?.tests || {};
     let testsArray = [];
 
     if (Array.isArray(rawTests) && rawTests.length > 0) {
