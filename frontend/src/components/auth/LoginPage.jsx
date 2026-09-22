@@ -2,7 +2,12 @@ import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Scale, Lock, Mail, Eye, EyeOff, ShieldCheck, ArrowRight } from 'lucide-react';
 
-export default function LoginPage({ onNavigateToSignup, onSwitchToSignup, onSuccess }) {
+export default function LoginPage({
+  onNavigateToSignup,
+  onSwitchToSignup,
+  onNavigateToVerify,
+  onSuccess,
+}) {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -11,6 +16,9 @@ export default function LoginPage({ onNavigateToSignup, onSwitchToSignup, onSucc
   const [errorMessage, setErrorMessage] = useState('');
 
   const handleSignupNavigation = onNavigateToSignup || onSwitchToSignup;
+  const handleVerifyNavigation = onNavigateToVerify || (() => {
+    window.location.href = '/?verify=1';
+  });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -137,7 +145,7 @@ export default function LoginPage({ onNavigateToSignup, onSwitchToSignup, onSucc
             <div className="pt-2 border-t border-slate-100">
               <button
                 type="button"
-                onClick={onNavigateToVerify || (() => { window.location.href = '/?verify=1'; })}
+                onClick={handleVerifyNavigation}
                 className="inline-flex items-center gap-1.5 text-xs font-bold text-[#003366] hover:text-blue-900 cursor-pointer bg-blue-50/80 hover:bg-blue-100/80 px-3 py-1.5 rounded-lg border border-blue-200 transition-all"
               >
                 <Scale className="w-3.5 h-3.5 text-[#003366]" />

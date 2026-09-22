@@ -4,7 +4,14 @@ dotenv.config();
 import mongoose from 'mongoose';
 
 const connectDB = async (uri) => {
-  const connUri = uri || process.env.MONGODB_URI || 'mongodb://localhost:27017/nawi_db';
+  const candidateUris = [
+    uri,
+    process.env.MONGODB_URI,
+    'mongodb://127.0.0.1:27017/nawi_db',
+    'mongodb://localhost:27017/nawi_db',
+  ].filter(Boolean);
+
+  const uniqueUris = [...new Set(candidateUris)];
 
   const options = {
     serverSelectionTimeoutMS: 5000,
@@ -12,7 +19,7 @@ const connectDB = async (uri) => {
   };
 
   mongoose.connection.on('connected', () => {
-    console.log(`Mongoose connected to DB`);
+    console.log('Mongoose connected to DB');
   });
 
   mongoose.connection.on('error', (err) => {
@@ -20,17 +27,21 @@ const connectDB = async (uri) => {
   });
 
   mongoose.connection.on('disconnected', () => {
-    console.warn(`Mongoose disconnected from DB`);
+    console.warn('Mongoose disconnected from DB');
   });
 
-  try {
-    const conn = await mongoose.connect(connUri, options);
-    console.log(`MongoDB Connected: ${conn.connection.host}`);
-    return conn;
-  } catch (error) {
-    console.error(`Database initial connection error: ${error.message}`);
-    throw error;
+  for (const connUri of uniqueUris) {
+    try {
+      const conn = await mongoose.connect(connUri, options);
+      console.log(`MongoDB Connected: ${conn.connection.host}`);
+      return conn;
+    } catch (error) {
+      console.warn(`Database connection attempt failed for ${connUri}: ${error.message}`);
+    }
   }
+
+  console.warn('No MongoDB instance available. Starting application without database connectivity.');
+  return null;
 };
 
 export default connectDB;

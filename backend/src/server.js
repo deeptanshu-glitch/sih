@@ -17,8 +17,10 @@ connectDB()
     });
   })
   .catch((err) => {
-    console.error('Failed to start application:', err.message);
-    process.exit(1);
+    console.error('Failed to bootstrap application:', err.message);
+    server = app.listen(PORT, () => {
+      console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
+    });
   });
 
 // Handle unhandled promise rejections
