@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Scale, Lock, Mail, Eye, EyeOff, ShieldCheck, ArrowRight } from 'lucide-react';
 
-export default function LoginPage({ onNavigateToSignup, onSwitchToSignup, onSuccess }) {
+export default function LoginPage({ onNavigateToSignup, onSwitchToSignup, onNavigateToVerify, onSuccess }) {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
